@@ -1,29 +1,40 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CatalogEntry } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { IconShuffle } from './Icons';
 import { GameCard } from './GameCard';
 
 interface CatalogModalProps {
   entries: CatalogEntry[];
   onClose: () => void;
   onSelect: (id: string) => void;
-  initialSavedOnly?: boolean;
+  initialTab?: 'all' | 'curated' | 'uploaded' | 'saved';
   savedIds?: Set<string>;
+  selectedId?: string | null;
 }
 
-const PAGE_SIZE = 36;
+const PAGE_SIZE = 50;
+type SortKey = 'curated' | 'year-desc' | 'year-asc' | 'ply-desc' | 'opening';
+type TabKey = 'all' | 'curated' | 'uploaded' | 'saved';
 
-export function CatalogModal({ entries, onClose, onSelect, initialSavedOnly = false, savedIds }: CatalogModalProps) {
+export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', savedIds, selectedId }: CatalogModalProps) {
   const { language, t } = useLanguage();
   const [query, setQuery] = useState('');
   const [year, setYear] = useState('');
   const [result, setResult] = useState('');
   const [opening, setOpening] = useState('');
   const [player, setPlayer] = useState('');
-  const [curatedOnly, setCuratedOnly] = useState(false);
-  const [savedOnly, setSavedOnly] = useState(initialSavedOnly);
-  const [sort, setSort] = useState<'curated' | 'year-desc' | 'year-asc'>('curated');
+  const [tab, setTab] = useState<TabKey>(initialTab);
+  const [sort, setSort] = useState<SortKey>('curated');
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const years = useMemo(() => Array.from(new Set(entries.map((e) => e.year))).sort((a, b) => b - a), [entries]);
   const openings = useMemo(() => Array.from(new Set(entries.map((e) => e.opening))).sort(), [entries]);
@@ -35,116 +46,197 @@ export function CatalogModal({ entries, onClose, onSelect, initialSavedOnly = fa
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const resultList = entries.filter((e) => {
-      if (savedOnly && !(e.userUploaded && (!savedIds || savedIds.has(e.id)))) return false;
-      if (curatedOnly && !e.curated) return false;
+    const list = entries.filter((e) => {
+      if (tab === 'curated' && !e.curated) return false;
+      if (tab === 'uploaded' && !e.userUploaded) return false;
+      if (tab === 'saved' && !(e.userUploaded && (!savedIds || savedIds.has(e.id)))) return false;
       if (year && e.year !== Number(year)) return false;
       if (result && e.result !== result) return false;
       if (opening && e.opening !== opening) return false;
       if (player && e.white !== player && e.black !== player) return false;
       if (q) {
-        const hay = `${e.white} ${e.black} ${e.tournament} ${e.opening} ${e.titleRu ?? ''} ${e.titleEn ?? ''} ${e.eco ?? ''}`.toLowerCase();
+        const hay = `${e.white} ${e.black} ${e.tournament} ${e.opening} ${e.titleRu ?? ''} ${e.titleEn ?? ''} ${e.eco ?? ''} ${e.year}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-    resultList.sort((a, b) => {
+    list.sort((a, b) => {
       if (sort === 'year-desc') return b.year - a.year;
       if (sort === 'year-asc') return a.year - b.year;
+      if (sort === 'ply-desc') return b.plyCount - a.plyCount;
+      if (sort === 'opening') return a.opening.localeCompare(b.opening) || b.year - a.year;
       if (a.curated !== b.curated) return a.curated ? -1 : 1;
       return b.year - a.year;
     });
-    return resultList;
-  }, [entries, query, year, result, opening, player, curatedOnly, savedOnly, sort]);
+    return list;
+  }, [entries, query, year, result, opening, player, tab, sort, savedIds]);
+
+  useEffect(() => { setVisible(PAGE_SIZE); scrollRef.current?.scrollTo({ top: 0 }); }, [query, year, result, opening, player, tab, sort]);
+
+  // Infinite scroll
+  useEffect(() => {
+    const target = sentinelRef.current;
+    const root = scrollRef.current;
+    if (!target || !root || visible >= filtered.length) return;
+    const observer = new IntersectionObserver((hits) => {
+      if (hits[0]?.isIntersecting) setVisible((v) => Math.min(filtered.length, v + PAGE_SIZE));
+    }, { root, rootMargin: '180px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [visible, filtered.length]);
 
   const reset = () => {
     setQuery(''); setYear(''); setResult(''); setOpening(''); setPlayer('');
-    setCuratedOnly(false); setSavedOnly(false); setVisible(PAGE_SIZE);
+    setTab('all'); setSort('curated');
   };
+  const hasFilters = !!(query || year || result || opening || player);
+
+  const tabs: { id: TabKey; label: string; count?: number }[] = [
+    { id: 'all', label: t('allGames'), count: entries.length },
+    { id: 'curated', label: t('classical'), count: entries.filter((e) => e.curated).length },
+    { id: 'uploaded', label: t('uploaded'), count: entries.filter((e) => e.userUploaded).length },
+    { id: 'saved', label: t('savedGames'), count: entries.filter((e) => e.userUploaded && savedIds?.has(e.id)).length },
+  ];
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col" style={{ background: 'var(--bg)' }}>
-      <div className="border-b px-4 py-3 flex flex-wrap items-center gap-3" style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}>
-        <div className="flex items-center gap-2 mr-auto">
-          <span className="text-3xl">♛</span>
-          <div>
-            <h1 className="text-lg font-extrabold accent-text leading-tight">{t('catalog')}</h1>
-            <div className="text-xs" style={{ color: 'var(--muted)' }}>
-              {filtered.length} {t('gamesFound')}
-            </div>
-          </div>
-        </div>
-        <button type="button" className="glass-btn primary" onClick={onClose}>← {t('backToCatalog')}</button>
-        <button type="button" className="glass-btn !px-3" onClick={onClose} aria-label={t('close')}>✕</button>
-      </div>
-
-      <div className="border-b px-4 py-3" style={{ borderColor: 'var(--border)', background: 'var(--bg-2)' }}>
-        <div className="max-w-[1440px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
-          <input
-            className="input-field lg:col-span-2"
-            placeholder={t('searchPlaceholder')}
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setVisible(PAGE_SIZE); }}
-          />
-          <select className="input-field" value={year} onChange={(e) => { setYear(e.target.value); setVisible(PAGE_SIZE); }}>
-            <option value="">{t('allYears')}</option>
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-          <select className="input-field" value={result} onChange={(e) => { setResult(e.target.value); setVisible(PAGE_SIZE); }}>
-            <option value="">{t('allResults')}</option>
-            <option value="1-0">1-0</option>
-            <option value="0-1">0-1</option>
-            <option value="1/2-1/2">1/2-1/2</option>
-          </select>
-          <select className="input-field" value={opening} onChange={(e) => { setOpening(e.target.value); setVisible(PAGE_SIZE); }}>
-            <option value="">{t('allOpenings')}</option>
-            {openings.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
-          <select className="input-field" value={player} onChange={(e) => { setPlayer(e.target.value); setVisible(PAGE_SIZE); }}>
-            <option value="">{t('allPlayers')}</option>
-            {players.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </div>
-        <div className="max-w-[1440px] mx-auto mt-2 flex flex-wrap items-center gap-2">
-          <select className="input-field !w-auto !py-1" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-            <option value="curated">{t('sortCurated')}</option>
-            <option value="year-desc">{t('sortYearDesc')}</option>
-            <option value="year-asc">{t('sortYearAsc')}</option>
-          </select>
-          <button type="button" className={`glass-btn !py-1 ${curatedOnly ? 'active' : ''}`} onClick={() => { setCuratedOnly((v) => !v); setVisible(PAGE_SIZE); }}>
-            ♛ {t('curatedOnly')}
+      <div
+        className="px-4 h-[52px] flex items-center gap-3 shrink-0"
+        style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}
+      >
+        <h1 className="font-bold text-[16px] tracking-tight">{t('catalog')}</h1>
+        <span className="text-[12px] pill px-2 py-0.5" style={{ background: 'var(--surface-2)', color: 'var(--muted)' }}>
+          {filtered.length} {t('gamesFound')}
+        </span>
+        <div className="ml-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            className="btn ghost sm"
+            disabled={filtered.length === 0}
+            onClick={() => {
+              const pick = filtered[Math.floor(Math.random() * filtered.length)];
+              onSelect(pick.id); onClose();
+            }}
+            title={t('randomGame')}
+          >
+            <IconShuffle size={14} />{t('randomGame')}
           </button>
-          {initialSavedOnly && (
-            <button type="button" className={`glass-btn !py-1 ${savedOnly ? 'active' : ''}`} onClick={() => { setSavedOnly((v) => !v); setVisible(PAGE_SIZE); }}>
-              📚 {t('savedGames')}
-            </button>
-          )}
-          <button type="button" className="glass-btn !py-1" onClick={reset}>↺ {t('resetFilters')}</button>
+          <button type="button" className="btn ghost sm" onClick={onClose}>{t('backToCatalog')}</button>
+          <button type="button" className="btn icon" onClick={onClose} aria-label={t('close')}>×</button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-5">
-        <div className="max-w-[1440px] mx-auto">
+      <div className="px-4 py-3 shrink-0" style={{ background: 'var(--surface-2)', borderBottom: '1px solid var(--border)' }}>
+        <div className="max-w-[1200px] mx-auto">
+          <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+            {tabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`btn sm ${tab === item.id ? 'active' : 'ghost'}`}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+                {item.count !== undefined && <span className="mono text-[10px] opacity-75">{item.count}</span>}
+              </button>
+            ))}
+            <span className="h-5 w-px mx-1" style={{ background: 'var(--border-strong)' }} />
+            {(['', '1-0', '0-1', '1/2-1/2'] as const).map((r) => (
+              <button
+                key={r || 'all'}
+                type="button"
+                className={`btn sm mono ${result === r ? 'active' : 'ghost'}`}
+                onClick={() => setResult(r)}
+              >
+                {r || t('allResults')}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+            <div className="relative lg:col-span-2">
+              <input
+                className="input-field !pr-8"
+                placeholder={t('searchPlaceholder')}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[15px]"
+                  style={{ color: 'var(--muted)' }}
+                  aria-label={t('resetFilters')}
+                >×</button>
+              )}
+            </div>
+            <select className="input-field" value={year} onChange={(e) => setYear(e.target.value)}>
+              <option value="">{t('allYears')}</option>
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+            <select className="input-field" value={opening} onChange={(e) => setOpening(e.target.value)}>
+              <option value="">{t('allOpenings')}</option>
+              {openings.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+            <select className="input-field" value={player} onChange={(e) => setPlayer(e.target.value)}>
+              <option value="">{t('allPlayers')}</option>
+              {players.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <select className="input-field" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+              <option value="curated">{t('sortCurated')}</option>
+              <option value="year-desc">{t('sortYearDesc')}</option>
+              <option value="year-asc">{t('sortYearAsc')}</option>
+              <option value="ply-desc">{t('sortPlyDesc')}</option>
+              <option value="opening">{t('sortOpening')}</option>
+            </select>
+          </div>
+          {hasFilters && (
+            <button type="button" className="btn sm ghost mt-2" onClick={reset}>{t('resetFilters')}</button>
+          )}
+        </div>
+      </div>
+
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+        <div className="max-w-[1200px] mx-auto card overflow-hidden">
+          <div
+            className="grid grid-cols-[3.8rem_1fr_3.4rem] sm:grid-cols-[3.8rem_1fr_11rem_3.4rem_3.4rem] gap-3 px-3 py-2 text-[11px] font-semibold sticky top-0 z-10"
+            style={{ background: 'var(--surface-2)', borderBottom: '1px solid var(--border)', color: 'var(--muted)' }}
+          >
+            <span>{t('result')}</span>
+            <span>{t('players')}</span>
+            <span className="hidden sm:block">{t('opening')}</span>
+            <span className="text-right">{t('movesCount')}</span>
+            <span className="text-right">#</span>
+          </div>
           {filtered.length === 0 ? (
-            <div className="text-center py-20" style={{ color: 'var(--muted)' }}>
-              <div className="text-5xl mb-3">♟</div>
-              <div className="font-semibold">{t('noGames')}</div>
-              <button type="button" className="glass-btn mt-4" onClick={reset}>{t('resetFilters')}</button>
+            <div className="text-center py-16" style={{ color: 'var(--muted)' }}>
+              <div className="text-lg font-semibold mb-3">{t('noGames')}</div>
+              <button type="button" className="btn ghost" onClick={reset}>{t('resetFilters')}</button>
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                {filtered.slice(0, visible).map((entry) => (
-                  <GameCard key={entry.id} entry={entry} onSelect={(id) => { onSelect(id); onClose(); }} />
-                ))}
-              </div>
-              {visible < filtered.length && (
-                <div className="text-center mt-6">
-                  <button type="button" className="glass-btn primary !px-6" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
-                    {language === 'ru' ? `Показать ещё (${filtered.length - visible})` : `Load more (${filtered.length - visible})`}
+              {filtered.slice(0, visible).map((entry, i) => (
+                <GameCard
+                  key={entry.id}
+                  entry={entry}
+                  index={i}
+                  active={entry.id === selectedId}
+                  onSelect={(id) => { onSelect(id); onClose(); }}
+                />
+              ))}
+              <div ref={sentinelRef} className="text-center py-3">
+                {visible < filtered.length ? (
+                  <button type="button" className="btn ghost sm" onClick={() => setVisible((v) => Math.min(filtered.length, v + PAGE_SIZE))}>
+                    {language === 'ru'
+                      ? `Показать ещё (${filtered.length - visible})`
+                      : `Load more (${filtered.length - visible})`}
                   </button>
-                </div>
-              )}
+                ) : (
+                  <span className="mono text-[11px]" style={{ color: 'var(--muted)' }}>
+                    {language === 'ru' ? `Показано ${filtered.length} из ${filtered.length}` : `Showing ${filtered.length} of ${filtered.length}`}
+                  </span>
+                )}
+              </div>
             </>
           )}
         </div>

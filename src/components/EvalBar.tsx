@@ -5,52 +5,35 @@ import { useLanguage } from '@/contexts/LanguageContext';
 interface EvalBarProps {
   score: EngineScore;
   orientation?: 'w' | 'b';
-  compact?: boolean;
 }
 
-export function EvalBar({ score, orientation = 'w', compact = false }: EvalBarProps) {
+export function EvalBar({ score, orientation = 'w' }: EvalBarProps) {
   const { language } = useLanguage();
-  const whitePct = Math.max(4, Math.min(96, evalToWinProbability(score) * 100));
+  const whitePct = Math.max(3, Math.min(97, evalToWinProbability(score) * 100));
   const height = orientation === 'w' ? whitePct : 100 - whitePct;
   const text = scoreToText(score, language);
-  const whiteLeads = score.mate !== undefined ? score.mate > 0 : score.cp >= 0;
+  const whiteLeads = score.mate !== undefined ? score.mate >= 0 : score.cp >= 0;
+  // Score sits on the leading side, with ink contrasting that side of the bar.
+  const labelAtTop = orientation === 'b' ? whiteLeads : !whiteLeads;
+  const labelInk = labelAtTop ? (orientation === 'w' ? '#ececea' : '#141416') : (orientation === 'w' ? '#141416' : '#ececea');
 
   return (
-    <div className="flex flex-col items-center gap-1.5 select-none" title="Evaluation">
-      <span className="text-[11px] font-bold tabular-nums" style={{ color: whiteLeads ? 'var(--text)' : 'var(--muted)' }}>
-        {whiteLeads ? text : ''}
+    <div className="eval-track flex flex-col justify-between items-center py-1.5 select-none">
+      <span className="mono text-[11px] font-bold leading-none" style={{ color: labelAtTop ? labelInk : 'transparent' }}>
+        {labelAtTop ? text : '0.0'}
       </span>
-      <div
-        className="relative rounded-lg overflow-hidden border"
-        style={{
-          width: compact ? 16 : 22,
-          height: compact ? 220 : 320,
-          background: 'var(--surface-solid)',
-          borderColor: 'var(--border)',
-        }}
-      >
+      <div className="relative flex-1 w-full my-1 overflow-hidden">
         <div
-          className="eval-bar-fill absolute left-0 right-0"
+          className="eval-white"
           style={{
             bottom: orientation === 'w' ? 0 : `${100 - height}%`,
             height: `${height}%`,
-            background: 'linear-gradient(180deg, #f8fafc, #cbd5e1)',
           }}
         />
-        <div
-          className="absolute left-0 right-0 flex items-center justify-center text-[9px] font-bold"
-          style={{
-            top: '50%',
-            transform: 'translateY(-50%)',
-            color: '#64748b',
-            opacity: 0.55,
-          }}
-        >
-          0
-        </div>
+        <div className="eval-tick" style={{ top: '50%' }} />
       </div>
-      <span className="text-[11px] font-bold tabular-nums" style={{ color: !whiteLeads ? 'var(--text)' : 'var(--muted)' }}>
-        {!whiteLeads ? text : ''}
+      <span className="mono text-[11px] font-bold leading-none" style={{ color: !labelAtTop ? labelInk : 'transparent' }}>
+        {!labelAtTop ? text : '0.0'}
       </span>
     </div>
   );

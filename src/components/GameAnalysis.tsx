@@ -4,11 +4,15 @@ import type { ChessGame, EngineScore, MoveEvaluation } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ChessBoard } from './ChessBoard';
+import { CapturedPieces } from './CapturedPieces';
+import { IconFirst, IconFlip, IconLast, IconNext, IconPause, IconPlay, IconPrev, IconRefresh } from './Icons';
 import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
-import { GameStats } from './GameStats';
-import { analyzeGame } from '@/utils/chess';
-import { heuristicEvaluate, scoreToWhitePerspective } from '@/utils/chessEngine';
+import { GameReport } from './GameReport';
+import { MoveInspector } from './MoveInspector';
+import { QualityTable } from './QualityTable';
+import { analyzeGame, accuracyFromEvaluations } from '@/utils/chess';
+import { heuristicEvaluate, materialBalance, scoreToWhitePerspective } from '@/utils/chessEngine';
 import { gameToPgn } from '@/utils/pgnParser';
 import { stockfish } from '@/utils/stockfish';
 
@@ -16,6 +20,60 @@ interface GameAnalysisProps {
   game: ChessGame | null;
   onOpenCatalog: () => void;
   onOpenUpload: () => void;
+}
+
+function PlayerBar({
+  name,
+  color,
+  fen,
+  materialDiff,
+  accuracy,
+  ready,
+  active,
+}: {
+  name: string;
+  color: 'w' | 'b';
+  fen: string;
+  materialDiff: number;
+  accuracy?: number;
+  ready: boolean;
+  active: boolean;
+}) {
+  return (
+    <div
+      className="relative flex items-center gap-2 px-2.5 py-1.5"
+      style={{
+        background: active ? 'var(--surface-2)' : 'var(--surface)',
+        borderRadius: '10px 10px 0 0',
+        boxShadow: active ? 'inset 2px 0 0 var(--accent)' : 'none',
+      }}
+    >
+      <span
+        className="w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold shrink-0"
+        style={{
+          background: color === 'w' ? '#ebecd0' : '#2c2c30',
+          color: color === 'w' ? '#232523' : '#f0f0ee',
+          border: '1px solid var(--border-strong)',
+        }}
+      >
+        {name.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="font-semibold text-[13px] truncate">{name}</span>
+      <span className="ml-auto flex items-center gap-2 min-w-0">
+        <CapturedPieces fen={fen} color={color} materialDiff={materialDiff} />
+        {ready && accuracy !== undefined && (
+          <span className="flex items-center gap-1.5 shrink-0">
+            <span className="w-10 h-1 rounded-full overflow-hidden hidden sm:block" style={{ background: 'var(--surface-3)' }}>
+              <span className="block h-full rounded-full" style={{ width: `${accuracy}%`, background: 'var(--accent)' }} />
+            </span>
+            <span className="mono text-[11px] font-bold" style={{ color: 'var(--muted)' }}>
+              {accuracy.toFixed(1)}%
+            </span>
+          </span>
+        )}
+      </span>
+    </div>
+  );
 }
 
 export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysisProps) {
@@ -30,6 +88,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const [engineReady, setEngineReady] = useState(false);
   const [engineError, setEngineError] = useState<string | undefined>();
   const [copied, setCopied] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [runTrigger, setRunTrigger] = useState(0);
   const runRef = useRef(0);
   const cancelledRef = useRef(false);
@@ -37,7 +96,8 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   useEffect(() => {
     cancelledRef.current = true;
     stockfish.cancel();
-    setCurrentPly(0);
+    setCurrentPly(game && game.moves.length > 0 ? 1 : 0);
+    setPreviewIndex(null);
     setAutoplay(false);
     setEvaluations([]);
     setProgress(0);
@@ -101,8 +161,38 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
 
   const totalMoves = history.length;
   const goToPly = useCallback((ply: number) => {
+    setPreviewIndex(null);
     setCurrentPly(Math.max(0, Math.min(totalMoves, ply)));
   }, [totalMoves]);
+
+  const currentEval = currentPly > 0 ? evaluations[currentPly - 1] : undefined;
+  const previewLine = useMemo(() => {
+    if (!currentEval?.bestMove) return [] as { fen: string; san: string; from: string; to: string }[];
+    const chess = new Chess(currentEval.fenBefore);
+    const tokens: string[] = [];
+    if (currentEval.bestSan) tokens.push(currentEval.bestSan);
+    else {
+      try {
+        const m = chess.move({
+          from: currentEval.bestMove.slice(0, 2) as never,
+          to: currentEval.bestMove.slice(2, 4) as never,
+          promotion: currentEval.bestMove.slice(4) || undefined,
+        });
+        return [{ fen: chess.fen(), san: m.san, from: m.from, to: m.to }];
+      } catch { return []; }
+    }
+    const pvTokens = (currentEval.pvSan ?? '').split(' ').filter(Boolean);
+    if (pvTokens[0] === tokens[0]) pvTokens.shift();
+    tokens.push(...pvTokens.slice(0, 5));
+    const steps: { fen: string; san: string; from: string; to: string }[] = [];
+    for (const san of tokens) {
+      try {
+        const m = chess.move(san);
+        steps.push({ fen: chess.fen(), san: m.san, from: m.from, to: m.to });
+      } catch { break; }
+    }
+    return steps;
+  }, [currentEval]);
 
   useEffect(() => {
     if (!autoplay || !game) return;
@@ -119,6 +209,11 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (previewIndex !== null) {
+        if (event.key === 'ArrowRight') { event.preventDefault(); setPreviewIndex((i) => i === null ? null : Math.min(previewLine.length - 1, i + 1)); return; }
+        if (event.key === 'ArrowLeft') { event.preventDefault(); setPreviewIndex((i) => i === null ? null : Math.max(0, i - 1)); return; }
+        if (event.key === 'Escape') { event.preventDefault(); setPreviewIndex(null); return; }
+      }
       if (event.key === 'ArrowRight') { event.preventDefault(); setAutoplay(false); goToPly(currentPly + 1); }
       else if (event.key === 'ArrowLeft') { event.preventDefault(); setAutoplay(false); goToPly(currentPly - 1); }
       else if (event.key === 'Home') { event.preventDefault(); setAutoplay(false); goToPly(0); }
@@ -128,7 +223,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentPly, goToPly, totalMoves]);
+  }, [currentPly, goToPly, totalMoves, previewIndex, previewLine.length]);
 
   const score: EngineScore = useMemo(() => {
     if (currentPly === 0) return { cp: 0 };
@@ -138,16 +233,38 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     return scoreToWhitePerspective(uciScore.cp, fen.split(' ')[1] === 'b' ? 'b' : 'w');
   }, [currentPly, evaluations, fen]);
 
+  const previewStep = previewIndex !== null ? previewLine[Math.min(previewIndex, previewLine.length - 1)] : null;
+  const bestMoveArrow = useMemo(() => {
+    if (previewStep) {
+      const next = previewIndex !== null && previewIndex + 1 < previewLine.length ? previewLine[previewIndex + 1] : null;
+      return next ? { from: next.from, to: next.to } : null;
+    }
+    if (!currentEval?.bestMove || currentEval.bestMove === currentEval.uci) return null;
+    return {
+      from: currentEval.bestMove.slice(0, 2),
+      to: currentEval.bestMove.slice(2, 4),
+    };
+  }, [currentEval, previewStep, previewIndex, previewLine]);
+
+  const materialDiff = useMemo(() => {
+    if (!fen) return 0;
+    const bal = materialBalance(new Chess(fen));
+    return bal.white - bal.black;
+  }, [fen]);
+
+  const whiteAcc = useMemo(() => accuracyFromEvaluations(evaluations, 'w'), [evaluations]);
+  const blackAcc = useMemo(() => accuracyFromEvaluations(evaluations, 'b'), [evaluations]);
+  const ready = evaluations.length > 0;
+
   if (!game) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
-        <div className="panel p-10 text-center max-w-md">
-          <div className="text-6xl mb-4">♟</div>
-          <h2 className="text-xl font-bold accent-text mb-2">{t('choseGame')}</h2>
-          <p className="text-sm mb-5" style={{ color: 'var(--muted)' }}>{t('tagline')}</p>
+        <div className="card p-8 text-center max-w-md">
+          <h2 className="text-xl font-bold mb-2">{t('choseGame')}</h2>
+          <p className="text-[13px] mb-6" style={{ color: 'var(--muted)' }}>{t('tagline')}</p>
           <div className="flex justify-center gap-2">
-            <button type="button" className="glass-btn primary" onClick={onOpenCatalog}>♛ {t('catalog')}</button>
-            <button type="button" className="glass-btn" onClick={onOpenUpload}>⇧ {t('uploadPgn')}</button>
+            <button type="button" className="btn primary" onClick={onOpenCatalog}>{t('catalog')}</button>
+            <button type="button" className="btn ghost" onClick={onOpenUpload}>{t('uploadPgn')}</button>
           </div>
         </div>
       </div>
@@ -163,78 +280,168 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     } catch { /* clipboard blocked in file:// */ }
   };
   const saved = isSaved(game.id);
+  const topColor: 'w' | 'b' = orientation === 'w' ? 'b' : 'w';
+  const bottomColor: 'w' | 'b' = orientation === 'w' ? 'w' : 'b';
+  const displayFen = previewStep?.fen ?? fen;
+  const displayLastMove = previewStep ? { from: previewStep.from, to: previewStep.to } : lastMove;
+  const displayScore = previewStep && currentEval ? currentEval.scoreBefore : score;
+  const displayMaterialDiff = previewStep
+    ? materialBalance(new Chess(displayFen)).white - materialBalance(new Chess(displayFen)).black
+    : materialDiff;
+  const turn: 'w' | 'b' = displayFen.split(' ')[1] === 'b' ? 'b' : 'w';
 
   return (
-    <main className="relative z-10 max-w-[1440px] w-full mx-auto px-4 py-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-        <div>
-          {title && <h1 className="text-xl font-extrabold accent-text">{title}</h1>}
-          <div className="text-sm font-bold">
-            ♔ {game.white} <span style={{ color: 'var(--muted)' }}>—</span> ♚ {game.black}
-            <span className="ml-2 text-xs font-mono px-2 py-0.5 rounded" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              {game.result}
-            </span>
-          </div>
-          <div className="text-xs mt-1 flex flex-wrap gap-x-3 gap-y-0.5" style={{ color: 'var(--muted)' }}>
-            <span>🏛 {game.tournament}</span>
-            <span>📅 {game.year}</span>
-            <span>♟ {game.opening}{game.eco ? ` · ${game.eco}` : ''}</span>
-          </div>
+    <main className="max-w-[1500px] w-full mx-auto px-4 py-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="mono text-[12px] font-bold px-2.5 py-0.5 pill"
+            style={{ background: 'var(--surface-3)', color: 'var(--text)' }}
+          >
+            {game.result}
+          </span>
+          <span className="font-bold text-[15px] truncate">{game.white} <span style={{ color: 'var(--muted)' }}>–</span> {game.black}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="glass-btn" onClick={onOpenCatalog}>♛ {t('catalog')}</button>
+        <span className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>
+          {game.opening}{game.eco ? ` · ${game.eco}` : ''} · {game.year} · {game.tournament}
+        </span>
+        {title && (
+          <span className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>· {title}</span>
+        )}
+        <div className="flex items-center gap-1.5 ml-auto">
           {user && !saved && (
-            <button type="button" className="glass-btn" onClick={() => saveGame(game)}>💾 {t('saveToAccount')}</button>
+            <button type="button" className="btn ghost sm" onClick={() => saveGame(game)}>{t('saveToAccount')}</button>
           )}
-          {saved && <span className="glass-btn active !cursor-default">✓ {t('savedGames')}</span>}
-          <button type="button" className="glass-btn" onClick={copyPgn}>📋 {copied ? t('copied') : t('exportPgn')}</button>
+          {saved && <span className="btn sm active !cursor-default">{t('savedGames')}</span>}
+          <button type="button" className="btn ghost sm" onClick={copyPgn}>{copied ? t('copied') : t('exportPgn')}</button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,560px)_1fr] gap-4 items-start">
-        <div className="panel p-3 sm:p-4" style={{ background: 'var(--surface)' }}>
-          <div className="flex items-stretch gap-2.5">
-            <EvalBar score={score} orientation={orientation} />
-            <div className="flex-1 min-w-0">
-              <ChessBoard fen={fen} orientation={orientation} lastMove={lastMove} />
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,560px)_minmax(340px,1fr)] gap-4 items-start">
+        <div className="lg:sticky lg:top-4">
+          {previewStep && (
+            <div
+              className="mb-2 rounded-[10px] px-3 py-2 flex items-center gap-2 text-[12px] fade-in"
+              style={{ background: 'var(--accent-soft)', border: '1px solid rgba(129, 182, 76, 0.3)' }}
+            >
+              <span className="font-bold shrink-0" style={{ color: 'var(--accent)' }}>{t('bestLine')}</span>
+              <span className="mono truncate text-[11px]">{previewLine.map((s) => s.san).join(' ')}</span>
+              <span className="mono text-[10px] shrink-0" style={{ color: 'var(--muted)' }}>
+                {(previewIndex ?? 0) + 1}/{previewLine.length}
+              </span>
+              <span className="ml-auto flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  className="btn icon !w-7 !h-7"
+                  disabled={(previewIndex ?? 0) <= 0}
+                  onClick={() => setPreviewIndex((i) => Math.max(0, (i ?? 0) - 1))}
+                  title={t('previous')}
+                ><IconPrev size={13} /></button>
+                <button
+                  type="button"
+                  className="btn icon !w-7 !h-7"
+                  disabled={(previewIndex ?? 0) >= previewLine.length - 1}
+                  onClick={() => setPreviewIndex((i) => Math.min(previewLine.length - 1, (i ?? 0) + 1))}
+                  title={t('next')}
+                ><IconNext size={13} /></button>
+                <button type="button" className="btn sm" onClick={() => setPreviewIndex(null)}>{t('backToGame')}</button>
+              </span>
             </div>
+          )}
+          <PlayerBar
+            name={topColor === 'w' ? game.white : game.black}
+            color={topColor}
+            fen={displayFen}
+            materialDiff={topColor === 'w' ? Math.max(0, displayMaterialDiff) : Math.max(0, -displayMaterialDiff)}
+            accuracy={topColor === 'w' ? whiteAcc : blackAcc}
+            ready={ready}
+            active={turn === topColor}
+          />
+          <div className="board-shell">
+            <EvalBar score={displayScore} orientation={orientation} />
+            <ChessBoard
+              fen={displayFen}
+              orientation={orientation}
+              lastMove={displayLastMove}
+              bestMove={bestMoveArrow}
+              className="flex-1 min-w-0"
+            />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 justify-between">
-            <div className="flex flex-wrap gap-1">
-              <button type="button" className="glass-btn !px-2.5" onClick={() => goToPly(0)} title={t('start')}>⏮</button>
-              <button type="button" className="glass-btn !px-2.5" onClick={() => goToPly(currentPly - 1)} title={t('previous')}>◀</button>
-              <button type="button" className="glass-btn !px-2.5" onClick={() => goToPly(currentPly + 1)} title={t('next')}>▶</button>
-              <button type="button" className="glass-btn !px-2.5" onClick={() => goToPly(totalMoves)} title={t('end')}>⏭</button>
-            </div>
-            <div className="text-xs font-semibold tabular-nums" style={{ color: 'var(--muted)' }}>
-              {currentPly}/{totalMoves} {t('ofMoves')}
-            </div>
-            <div className="flex gap-1.5">
-              <button type="button" className={`glass-btn ${autoplay ? 'active' : ''}`} onClick={() => {
+          <div style={{ borderRadius: '0 0 10px 10px', overflow: 'hidden' }}>
+            <PlayerBar
+              name={bottomColor === 'w' ? game.white : game.black}
+              color={bottomColor}
+              fen={displayFen}
+              materialDiff={bottomColor === 'w' ? Math.max(0, displayMaterialDiff) : Math.max(0, -displayMaterialDiff)}
+              accuracy={bottomColor === 'w' ? whiteAcc : blackAcc}
+              ready={ready}
+              active={turn === bottomColor}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+            <button type="button" className="btn icon" onClick={() => goToPly(0)} title={t('start')}><IconFirst /></button>
+            <button type="button" className="btn icon" onClick={() => goToPly(currentPly - 1)} title={t('previous')}><IconPrev /></button>
+            <button type="button" className="btn icon" onClick={() => goToPly(currentPly + 1)} title={t('next')}><IconNext /></button>
+            <button type="button" className="btn icon" onClick={() => goToPly(totalMoves)} title={t('end')}><IconLast /></button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                setPreviewIndex(null);
                 if (currentPly >= totalMoves) setCurrentPly(0);
                 setAutoplay((v) => !v);
-              }}>{autoplay ? `⏹ ${t('stop')}` : `▶ ${t('autoplay')}`}</button>
-              <button type="button" className="glass-btn" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))} title={t('flipBoard')}>⇅</button>
-            </div>
+              }}
+            >
+              {autoplay ? <IconPause /> : <IconPlay />}
+              {autoplay ? t('stop') : t('autoplay')}
+            </button>
+            <button
+              type="button"
+              className="btn icon"
+              onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
+              title={t('flipBoard')}
+            ><IconFlip /></button>
+            <button
+              type="button"
+              className="btn icon"
+              onClick={() => { stockfish.clearCache(); setRunTrigger((r) => r + 1); }}
+              title={t('analyzeAgain')}
+              disabled={analyzing}
+            ><IconRefresh /></button>
+            <span className="mono text-[11px] ml-auto" style={{ color: 'var(--muted)' }}>
+              {currentPly}/{totalMoves}
+            </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+        <div className="flex flex-col gap-3 min-w-0">
+          <GameReport
+            evaluations={evaluations}
+            totalMoves={totalMoves}
+            currentPly={currentPly}
+            onSelectPly={(ply) => { setAutoplay(false); goToPly(ply); }}
+          />
+          <MoveInspector
+            current={currentEval}
+            currentPly={currentPly}
+            engineReady={engineReady}
+            analyzing={analyzing}
+            progress={progress}
+            error={engineError}
+            previewActive={previewIndex !== null}
+            onToggleBestPreview={() => {
+              setAutoplay(false);
+              setPreviewIndex((i) => (i === null ? 0 : null));
+            }}
+          />
           <MoveList
             moves={history.map((h) => h.san)}
             evaluations={evaluations}
             currentPly={currentPly}
             onSelectPly={(ply) => { setAutoplay(false); goToPly(ply); }}
           />
-          <GameStats
-            evaluations={evaluations}
-            totalMoves={totalMoves}
-            engineReady={engineReady}
-            analyzing={analyzing}
-            progress={progress}
-            error={engineError}
-            onReanalyze={() => { stockfish.clearCache(); setRunTrigger((r) => r + 1); }}
-          />
+          <QualityTable evaluations={evaluations} />
         </div>
       </div>
     </main>

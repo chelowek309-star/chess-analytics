@@ -1,4 +1,4 @@
-Chess Analytics — Third-Party Notices (v1.0.0)
+Chess Analytics — Third-Party Notices (v1.2.0)
 =============================================
 
 This project is distributed under the GNU General Public License v3.0 only
@@ -16,6 +16,15 @@ Source: https://github.com/niklasf/stockfish.js
 The Stockfish WebAssembly binary (stockfish.wasm) and its Emscripten loader
 (stockfish.wasm.js) are embedded verbatim in src/utils/stockfishWasm.ts and
 instantiated locally in a Web Worker; no network access is required.
+
+Piece artwork
+-------------
+Cburnett chess piece set (wK.svg … bP.svg, 12 files)
+Copyright (C) 2006 Colin M.L. Burnett
+License: BSD 3-Clause (also available under GFDL / GPL from Wikimedia Commons)
+Source: https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces
+Copied from lichess-org/lila (public/piece/cburnett), embedded as data URIs in
+src/assets/pieces.ts. Artwork unchanged; file names shortened.
 
 Runtime libraries (bundled dependencies)
 ----------------------------------------

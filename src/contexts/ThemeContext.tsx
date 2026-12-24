@@ -1,19 +1,15 @@
-import type React from 'react';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ThemeName } from '@/types';
 
 interface ThemeMeta {
   id: ThemeName;
   labelRu: string;
   labelEn: string;
-  icon: string;
 }
 
 export const THEMES: ThemeMeta[] = [
-  { id: 'neon-dark', labelRu: 'Неон Dark', labelEn: 'Neon Dark', icon: '⚡' },
-  { id: 'neon-light', labelRu: 'Неон Light', labelEn: 'Neon Light', icon: '⚡' },
-  { id: 'club-dark', labelRu: 'Клуб Dark', labelEn: 'Club Dark', icon: '♜' },
-  { id: 'club-light', labelRu: 'Клуб Light', labelEn: 'Club Light', icon: '♜' },
+  { id: 'dark', labelRu: 'Тёмная', labelEn: 'Dark' },
+  { id: 'light', labelRu: 'Светлая', labelEn: 'Light' },
 ];
 
 interface ThemeContextValue {
@@ -24,10 +20,10 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeName>(() => {
-    const saved = localStorage.getItem('chess-analytics-theme') as ThemeName | null;
-    return saved && THEMES.some((t) => t.id === saved) ? saved : 'neon-dark';
+    const saved = localStorage.getItem('chess-analytics-theme');
+    return saved === 'light' ? 'light' : 'dark';
   });
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -36,7 +32,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<ThemeContextValue>(() => ({
     theme,
     setTheme,
-    cycleTheme: () => setTheme((current) => THEMES[(THEMES.findIndex((t) => t.id === current) + 1) % THEMES.length].id),
+    cycleTheme: () => setTheme((current) => (current === 'dark' ? 'light' : 'dark')),
   }), [theme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

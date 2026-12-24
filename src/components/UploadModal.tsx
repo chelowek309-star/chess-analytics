@@ -33,25 +33,25 @@ export function UploadModal({ onClose, onAnalyze }: UploadModalProps) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="panel w-full max-w-2xl p-6 fade-up max-h-[90vh] overflow-y-auto"
-        style={{ background: 'var(--surface-solid)' }}
+        className="card w-full max-w-2xl p-6 fade-in max-h-[90vh] overflow-y-auto"
+        style={{ boxShadow: 'var(--shadow)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold accent-text">{t('uploadTitle')}</h2>
-          <button type="button" className="glass-btn !px-2.5 !py-1" onClick={onClose}>✕</button>
+        <div className="flex items-center justify-between mb-4 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
+          <h2 className="text-xl font-bold">{t('uploadTitle')}</h2>
+          <button type="button" className="btn icon" onClick={onClose} aria-label={t('close')}>×</button>
         </div>
-        <label className="block text-sm mb-2">
+        <label className="block text-[13px] mb-2">
           <span className="block mb-1 font-semibold" style={{ color: 'var(--muted)' }}>{t('pgnLabel')}</span>
           <textarea
-            className="input-field font-mono text-xs leading-relaxed"
+            className="input-field mono text-xs leading-relaxed"
             rows={12}
             value={text}
             onChange={(e) => { setText(e.target.value); setError(null); }}
             placeholder={t('pgnPlaceholder')}
           />
         </label>
-        {error && <div className="text-sm font-semibold mb-3" style={{ color: 'var(--danger)' }}>{error}</div>}
+        {error && <div className="text-[13px] font-semibold mb-3" style={{ color: 'var(--q-blunder)' }}>{error}</div>}
         <div className="flex flex-wrap items-center gap-2 mt-3">
           <input
             ref={fileRef}
@@ -60,11 +60,11 @@ export function UploadModal({ onClose, onAnalyze }: UploadModalProps) {
             className="hidden"
             onChange={(e) => handleFile(e.target.files?.[0])}
           />
-          <button type="button" className="glass-btn" onClick={() => fileRef.current?.click()}>📂 {t('chooseFile')}</button>
-          <button type="button" className="glass-btn" onClick={() => { setText(SAMPLE_PGN); setError(null); }}>✨ {t('loadExample')}</button>
+          <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>{t('chooseFile')}</button>
+          <button type="button" className="btn ghost" onClick={() => { setText(SAMPLE_PGN); setError(null); }}>{t('loadExample')}</button>
           <div className="flex-1" />
-          <button type="button" className="glass-btn" onClick={onClose}>{t('cancel')}</button>
-          <button type="button" className="glass-btn primary" onClick={submit}>♟ {t('analyze')}</button>
+          <button type="button" className="btn ghost" onClick={onClose}>{t('cancel')}</button>
+          <button type="button" className="btn primary" onClick={submit}>{t('analyze')}</button>
         </div>
       </div>
     </div>

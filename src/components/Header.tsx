@@ -1,4 +1,5 @@
 import { useLanguage } from '@/contexts/LanguageContext';
+import { IconList, IconUpload } from './Icons';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { UserMenu } from './UserMenu';
@@ -13,34 +14,27 @@ export function Header({ onOpenCatalog, onOpenUpload, onOpenSaved }: HeaderProps
   const { t } = useLanguage();
   return (
     <header
-      className="relative z-20 border-b"
-      style={{
-        borderColor: 'var(--border)',
-        background: 'linear-gradient(180deg, var(--surface), transparent)',
-      }}
+      className="sticky top-0 z-20"
+      style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}
     >
-      <div className="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3 justify-between">
-        <button
-          type="button"
-          onClick={onOpenCatalog}
-          className="flex items-center gap-3 text-left group"
-          title={t('openCatalog')}
-        >
-          <span
-            className="text-4xl leading-none transition-transform group-hover:scale-110"
-            style={{ filter: 'drop-shadow(0 0 14px var(--accent))' }}
-          >
-            ♚
-          </span>
-          <span>
-            <span className="block text-lg font-extrabold tracking-tight accent-text">{t('brand')}</span>
-            <span className="block text-[11px]" style={{ color: 'var(--muted)' }}>{t('tagline')}</span>
-          </span>
+      <div className="max-w-[1500px] mx-auto px-4 h-[52px] flex items-center gap-3">
+        <button type="button" onClick={onOpenCatalog} className="flex items-center gap-2 text-left shrink-0" title={t('openCatalog')}>
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style={{ borderRadius: 7, overflow: 'hidden' }}>
+            <rect width="28" height="28" fill="#ebecd0" />
+            <rect x="0" y="0" width="14" height="14" fill="#779556" />
+            <rect x="14" y="14" width="14" height="14" fill="#779556" />
+            <circle cx="7" cy="7" r="4" fill="#232523" />
+            <circle cx="21" cy="21" r="4" fill="#232523" />
+          </svg>
+          <span className="font-bold text-[16px] tracking-tight">{t('brand')}</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="glass-btn" onClick={onOpenCatalog}>♟ {t('catalog')}</button>
-          <button type="button" className="glass-btn primary" onClick={onOpenUpload}>⇧ {t('uploadPgn')}</button>
+        <nav className="flex items-center gap-1.5 ml-2">
+          <button type="button" className="btn ghost sm" onClick={onOpenCatalog}><IconList size={14} />{t('catalog')}</button>
+          <button type="button" className="btn primary sm" onClick={onOpenUpload}><IconUpload size={14} />{t('uploadPgn')}</button>
+        </nav>
+
+        <div className="flex items-center gap-1.5 ml-auto">
           <LanguageSwitcher />
           <ThemeSwitcher />
           <UserMenu onOpenSaved={onOpenSaved} />

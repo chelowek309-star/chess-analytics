@@ -1,8 +1,8 @@
 {
   "name": "chess-analytics",
   "private": true,
-  "version": "1.0.0",
-  "description": "Offline chess game analyzer with 500 curated/generated games and embedded Stockfish WASM",
+  "version": "1.2.0",
+  "description": "Offline chess analyzer: 1220 games, tactical move explanations, embedded Stockfish WASM",
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": {

@@ -27,6 +27,15 @@ export const OPENING_LINES: OpeningLine[] = [
   { name: 'Pirc Defense', eco: 'B07', moves: ['e4', 'd6', 'd4', 'Nf6', 'Nc3', 'g6', 'f3', 'Bg7', 'Be3', 'c6'] },
   { name: 'Grünfeld Defense', eco: 'D80', moves: ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'd5', 'cxd5', 'Nxd5', 'e4', 'Nxc3'] },
   { name: 'London System', eco: 'D02', moves: ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'e6', 'Nf3', 'Bd6', 'Bg3', 'O-O'] },
+  { name: "Queen's Gambit Accepted", eco: 'D20', moves: ['d4', 'd5', 'c4', 'dxc4', 'Nf3', 'Nf6', 'e3', 'e6', 'Bxc4', 'c5'] },
+  { name: "King's Gambit Accepted", eco: 'C33', moves: ['e4', 'e5', 'f4', 'exf4', 'Nf3', 'g5', 'h4', 'g4', 'Ne5', 'Nf6'] },
+  { name: 'Scotch Game', eco: 'C45', moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Bc5', 'Be3', 'Qf6'] },
+  { name: "Petrov's Defense", eco: 'C42', moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nf3', 'Nxe4', 'd4', 'd5'] },
+  { name: 'Vienna Game', eco: 'C25', moves: ['e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'Nc6', 'd3', 'Bc5', 'f4', 'd6'] },
+  { name: "Alekhine's Defense", eco: 'B02', moves: ['e4', 'Nf6', 'e5', 'Nd5', 'd4', 'd6', 'Nf3', 'dxe5', 'Nxe5', 'c6'] },
+  { name: 'Benoni Defense', eco: 'A60', moves: ['d4', 'Nf6', 'c4', 'c5', 'd5', 'e6', 'Nc3', 'exd5', 'cxd5', 'g6'] },
+  { name: 'Dutch Defense', eco: 'A80', moves: ['d4', 'f5', 'g3', 'Nf6', 'Bg2', 'e6', 'Nf3', 'Be7', 'O-O', 'O-O'] },
+  { name: 'Philidor Defense', eco: 'C41', moves: ['e4', 'e5', 'Nf3', 'd6', 'd4', 'Bg4', 'dxe5', 'Bxf3', 'Qxf3', 'dxe5'] },
 ];
 
 const GMS = [
@@ -37,7 +46,7 @@ const GMS = [
   'Ian Nepomniachtchi', 'Sergey Karjakin', 'Wesley So', 'Levon Aronian', 'Maxime Vachier-Lagrave',
   'Paul Morphy', 'Adolf Anderssen', 'Akiba Rubinstein', 'Josef Réti', 'Salo Flohr', 'Samuel Reshevsky',
   'Paul Keres', 'Efim Geller', 'David Bronstein', 'Mark Taimanov', 'Andor Lilienthal', 'Gideon Ståhlberg',
-  'Miroslav Filip', 'Wolfgang Uhlmann', 'László Szabó', 'Isaac Kashdan', 'Reuben Fine', 'Salo Flohr',
+  'Miroslav Filip', 'Wolfgang Uhlmann', 'László Szabó', 'Isaac Kashdan', 'Reuben Fine', 'Vladimir Kramnik',
 ];
 
 const TOURNAMENTS = [
@@ -78,7 +87,7 @@ interface GeneratedDescriptor {
   plyCount: number;
 }
 
-const GENERATED_COUNT = 480;
+const GENERATED_COUNT = 1200;
 const DESCRIPTORS: GeneratedDescriptor[] = Array.from({ length: GENERATED_COUNT }, (_, i) => {
   const rand = mulberry32(hashString(`chess-analytics-${i + 1}`));
   const whiteIdx = Math.floor(rand() * GMS.length);

@@ -12,10 +12,7 @@ export function UserMenu({ onOpenSaved }: { onOpenSaved: () => void }) {
   if (!user) {
     return (
       <>
-        <button type="button" className="glass-btn" onClick={() => setAuthOpen(true)}>
-          <span>👤</span>
-          <span className="hidden sm:inline">{t('login')}</span>
-        </button>
+        <button type="button" className="btn ghost sm" onClick={() => setAuthOpen(true)}>{t('login')}</button>
         {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
       </>
     );
@@ -23,40 +20,35 @@ export function UserMenu({ onOpenSaved }: { onOpenSaved: () => void }) {
 
   return (
     <div className="relative">
-      <button
-        type="button"
-        className="glass-btn"
-        onClick={() => setMenuOpen((v) => !v)}
-        title={user.name}
-      >
+      <button type="button" className="btn ghost sm" onClick={() => setMenuOpen((v) => !v)} title={user.name}>
         <span
-          className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold text-white"
-          style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-2))' }}
+          className="mono w-5 h-5 inline-flex items-center justify-center text-[11px] font-bold rounded"
+          style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
         >
           {user.name[0]?.toUpperCase()}
         </span>
-        <span className="hidden md:inline max-w-[100px] truncate">{user.name}</span>
+        <span className="hidden md:inline max-w-[90px] truncate">{user.name}</span>
       </button>
       {menuOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-          <div className="panel absolute right-0 mt-2 z-50 p-2 min-w-[190px] fade-up" style={{ background: 'var(--surface-solid)' }}>
-            <div className="px-2 py-1.5 border-b text-xs" style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}>
+          <div className="card absolute right-0 mt-1.5 z-50 w-[200px] py-1 fade-in" style={{ boxShadow: 'var(--shadow)' }}>
+            <div className="px-3 py-2 border-b truncate text-[11px]" style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}>
               {user.email}
             </div>
             <button
               type="button"
-              className="w-full text-left px-2 py-2 rounded-lg text-sm hover:opacity-80 transition"
+              className="w-full text-left px-3 py-2 text-[13px] hover:opacity-80"
               onClick={() => { setMenuOpen(false); onOpenSaved(); }}
             >
-              📚 {t('savedGames')} ({savedGames.length})
+              {t('savedGames')} ({savedGames.length})
             </button>
             <button
               type="button"
-              className="w-full text-left px-2 py-2 rounded-lg text-sm hover:opacity-80 transition"
+              className="w-full text-left px-3 py-2 text-[13px] hover:opacity-80"
               onClick={() => { setMenuOpen(false); logout(); }}
             >
-              🚪 {t('logout')}
+              {t('logout')}
             </button>
           </div>
         </>

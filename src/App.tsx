@@ -4,7 +4,6 @@ import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { CATALOG_ENTRIES, getGameById, toCatalogEntry } from '@/data/games';
-import { Particles } from '@/components/Particles';
 import { Header } from '@/components/Header';
 import { GameAnalysis } from '@/components/GameAnalysis';
 import { CatalogModal } from '@/components/CatalogModal';
@@ -15,7 +14,7 @@ function Workspace() {
   const [selectedId, setSelectedId] = useState<string | null>('curated-4');
   const [sessionGames, setSessionGames] = useState<ChessGame[]>([]);
   const [catalogOpen, setCatalogOpen] = useState(false);
-  const [catalogSavedOnly, setCatalogSavedOnly] = useState(false);
+  const [catalogTab, setCatalogTab] = useState<'all' | 'saved'>('all');
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const entries = useMemo(() => {
@@ -34,27 +33,32 @@ function Workspace() {
   const handleAnalyzeUpload = (uploaded: ChessGame) => {
     setSessionGames((prev) => [uploaded, ...prev.filter((g) => g.id !== uploaded.id)]);
     setSelectedId(uploaded.id);
-    setCatalogSavedOnly(false);
+    setCatalogTab('all');
+  };
+
+  const openCatalog = (tab: 'all' | 'saved' = 'all') => {
+    setCatalogTab(tab);
+    setCatalogOpen(true);
   };
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Particles />
       <Header
-        onOpenCatalog={() => { setCatalogSavedOnly(false); setCatalogOpen(true); }}
+        onOpenCatalog={() => openCatalog('all')}
         onOpenUpload={() => setUploadOpen(true)}
-        onOpenSaved={() => { setCatalogSavedOnly(true); setCatalogOpen(true); }}
+        onOpenSaved={() => openCatalog('saved')}
       />
       <GameAnalysis
         game={game}
-        onOpenCatalog={() => { setCatalogSavedOnly(false); setCatalogOpen(true); }}
+        onOpenCatalog={() => openCatalog('all')}
         onOpenUpload={() => setUploadOpen(true)}
       />
       {catalogOpen && (
         <CatalogModal
           entries={entries}
-          initialSavedOnly={catalogSavedOnly}
+          initialTab={catalogTab}
           savedIds={new Set(savedGames.map((g) => g.id))}
+          selectedId={selectedId}
           onClose={() => setCatalogOpen(false)}
           onSelect={(id) => setSelectedId(id)}
         />

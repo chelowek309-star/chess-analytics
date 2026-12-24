@@ -3,54 +3,59 @@ import { useLanguage } from '@/contexts/LanguageContext';
 
 interface GameCardProps {
   entry: CatalogEntry;
+  index: number;
+  active?: boolean;
   onSelect: (id: string) => void;
 }
 
-const RESULT_STYLE: Record<string, { bg: string; text: string }> = {
-  '1-0': { bg: 'rgba(52,211,153,0.16)', text: 'var(--success)' },
-  '0-1': { bg: 'rgba(248,113,113,0.16)', text: 'var(--danger)' },
-  '1/2-1/2': { bg: 'rgba(251,191,36,0.16)', text: 'var(--warn)' },
-  '*': { bg: 'rgba(148,163,184,0.16)', text: 'var(--muted)' },
-};
-
-export function GameCard({ entry, onSelect }: GameCardProps) {
+export function GameCard({ entry, index, active, onSelect }: GameCardProps) {
   const { language, t } = useLanguage();
-  const style = RESULT_STYLE[entry.result] ?? RESULT_STYLE['*'];
   const title = language === 'ru' ? entry.titleRu : entry.titleEn;
   return (
     <button
       type="button"
       onClick={() => onSelect(entry.id)}
-      className="panel card-hover p-4 text-left w-full flex flex-col gap-2.5 fade-up"
-      style={{ background: 'var(--surface)' }}
+      className="w-full grid grid-cols-[3.8rem_1fr_3.4rem] sm:grid-cols-[3.8rem_1fr_11rem_3.4rem_3.4rem] gap-3 items-center px-3 py-2 text-left transition-colors"
+      style={{
+        borderBottom: '1px solid var(--border)',
+        background: active ? 'var(--accent-soft)' : 'transparent',
+        boxShadow: active ? 'inset 3px 0 0 var(--accent)' : 'none',
+      }}
+      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'var(--surface-2)'; }}
+      onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
-          style={{
-            background: entry.curated ? 'var(--accent-soft)' : 'var(--bg-2)',
-            color: entry.curated ? 'var(--accent)' : 'var(--muted)',
-          }}
-        >
-          {entry.curated ? `♛ ${t('classical')}` : entry.userUploaded ? `⇧ ${t('uploaded')}` : t('generated')}
+      <span
+        className="mono text-[11px] font-bold px-1.5 py-0.5 rounded shrink-0 text-center"
+        style={{
+          background: entry.result === '1/2-1/2' ? 'var(--surface-3)' : 'var(--accent-soft)',
+          color: entry.result === '1/2-1/2' ? 'var(--muted)' : 'var(--accent)',
+        }}
+      >
+        {entry.result}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[13px] font-semibold truncate">
+          {entry.white} <span style={{ color: 'var(--muted)' }}>–</span> {entry.black}
+          {active && (
+            <span className="ml-2 text-[10px] font-bold pill px-1.5 py-0.5" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
+              {language === 'ru' ? 'открыта' : 'open'}
+            </span>
+          )}
         </span>
-        <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: style.bg, color: style.text }}>
-          {entry.result}
+        <span className="block text-[11px] truncate" style={{ color: 'var(--muted)' }}>
+          {title ? `${title} · ` : ''}{entry.tournament} · {entry.year}
+          {entry.curated ? ` · ${t('classical')}` : ''}
+          {entry.userUploaded ? ` · ${t('uploaded')}` : ''}
         </span>
-      </div>
-      {title && <div className="text-sm font-bold accent-text leading-snug">{title}</div>}
-      <div className="text-sm font-semibold leading-snug">
-        <div>♔ {entry.white}</div>
-        <div style={{ color: 'var(--muted)' }} className="text-xs my-0.5">{t('vs') ?? 'vs'}</div>
-        <div>♚ {entry.black}</div>
-      </div>
-      <div className="mt-auto pt-2 border-t text-[11px] space-y-0.5" style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}>
-        <div className="truncate">♟ {entry.opening}{entry.eco ? ` · ${entry.eco}` : ''}</div>
-        <div className="flex justify-between gap-2">
-          <span className="truncate">🏛 {entry.tournament}</span>
-          <span className="shrink-0">{entry.year} · {entry.plyCount} {t('ofMoves')}</span>
-        </div>
-      </div>
+      </span>
+      <span className="hidden sm:block min-w-0">
+        <span className="block text-[11px] font-medium truncate">{entry.opening}</span>
+        <span className="block mono text-[10px]" style={{ color: 'var(--muted)' }}>
+          {entry.eco ?? ''} · {entry.year}
+        </span>
+      </span>
+      <span className="mono text-[11px] text-right" style={{ color: 'var(--muted)' }}>{entry.plyCount}</span>
+      <span className="mono text-[10px] text-right" style={{ color: 'var(--border-strong)' }}>#{index + 1}</span>
     </button>
   );
 }

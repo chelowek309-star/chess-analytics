@@ -1,7 +1,9 @@
 import { Chess } from 'chess.js';
+import type { Square } from 'chess.js';
 import type { ChessGame, EngineEvaluation, EngineScore, MoveEvaluation, MoveQuality } from '@/types';
 import {
   buildPositions,
+  evalToWinProbability,
   heuristicEvaluate,
   isOpeningMove,
   materialBalance,
@@ -10,6 +12,7 @@ import {
   uciToSan,
 } from './chessEngine';
 import { stockfish } from './stockfish';
+import { bestCapture, buildMoveInsight } from './tactics';
 
 export interface AnalysisOptions {
   timeMs?: number;
@@ -60,42 +63,113 @@ function findHangingPiece(chessAfter: Chess): { type: string; square: string } |
   return worst ? { type: worst.type, square: worst.square } : null;
 }
 
+interface MotifInput {
+  playedUci: string;
+  bestUci?: string;
+  forced: boolean;
+  book: boolean;
+  brilliant: boolean;
+  allowsMate: boolean;
+  missedMate: boolean;
+  hanging: { type: string; square: string } | null;
+  check: boolean;
+  mate: boolean;
+}
+
+const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/** Derive a concrete chess explanation of what the engine's best move achieves. */
+function describeBestMove(before: Chess, bestUci: string): { key: string; params: Record<string, string | number> } {
+  if (!bestUci || bestUci.length < 4) return { key: 'reason.bestPositional', params: {} };
+  const mover = before.turn();
+  const enemy: 'w' | 'b' = mover === 'w' ? 'b' : 'w';
+  const work = new Chess(before.fen());
+  let move;
+  try {
+    move = work.move({
+      from: bestUci.slice(0, 2) as Square,
+      to: bestUci.slice(2, 4) as Square,
+      promotion: bestUci.slice(4) || undefined,
+    });
+  } catch {
+    return { key: 'reason.bestPositional', params: {} };
+  }
+  const params: Record<string, string | number> = { piece: move.piece, square: move.to.toUpperCase() };
+  if (move.captured) return { key: 'reason.bestCapture', params: { ...params, captured: move.captured } };
+  if (move.promotion) return { key: 'reason.bestPromote', params };
+  if (work.inCheck()) return { key: 'reason.bestCheck', params };
+  if (before.isAttacked(move.from, enemy)) {
+    return { key: 'reason.bestEscape', params: { ...params, square: move.from.toUpperCase() } };
+  }
+  if (move.san.startsWith('O-O')) return { key: 'reason.bestCastle', params };
+
+  // Does the best move defend one of our pieces that was hanging before?
+  for (const row of before.board()) {
+    for (const piece of row) {
+      if (!piece || piece.color !== mover || piece.type === 'k' || piece.square === move.from) continue;
+      if (before.isAttacked(piece.square, enemy) && !before.isAttacked(piece.square, mover) && work.isAttacked(piece.square, mover)) {
+        return { key: 'reason.bestDefend', params: { piece: piece.type, square: piece.square.toUpperCase() } };
+      }
+    }
+  }
+  // Does the best move create a new threat against an enemy piece?
+  const movingValue = PIECE_VALUE[move.piece] ?? 0;
+  for (const row of work.board()) {
+    for (const piece of row) {
+      if (!piece || piece.color !== enemy || piece.type === 'k') continue;
+      if (!before.isAttacked(piece.square, mover) && work.isAttacked(piece.square, mover) && (PIECE_VALUE[piece.type] ?? 0) >= movingValue) {
+        return { key: 'reason.bestThreat', params: { piece: piece.type, square: piece.square.toUpperCase() } };
+      }
+    }
+  }
+  const backRank = mover === 'w' ? '1' : '8';
+  if ((move.piece === 'n' || move.piece === 'b') && move.from[1] === backRank && move.to[1] !== backRank) {
+    return { key: 'reason.bestDevelop', params };
+  }
+  return { key: 'reason.bestPositional', params };
+}
+
+function motifFor(loss: number, winDrop: number, opts: MotifInput): string {
+  if (opts.mate) return 'motif.mate';
+  if (opts.forced) return 'motif.forced';
+  if (opts.missedMate || opts.allowsMate) return 'motif.mateThreat';
+  if (loss > 250 || winDrop > 0.28) return opts.hanging ? 'motif.hanging' : 'motif.blunder';
+  if (loss > 120 || winDrop > 0.14) return 'motif.mistake';
+  if (loss > 55 || winDrop > 0.06) return 'motif.inaccuracy';
+  if (opts.brilliant) return 'motif.brilliant';
+  if (opts.book) return 'motif.book';
+  if (opts.check) return 'motif.check';
+  if (loss <= 12 && opts.playedUci === opts.bestUci) return 'motif.best';
+  return 'motif.solid';
+}
+
 function classify(
   loss: number,
-  opts: {
-    playedUci: string;
-    bestUci?: string;
-    forced: boolean;
-    book: boolean;
-    brilliant: boolean;
-    allowsMate: boolean;
-    missedMate: boolean;
-    hanging: { type: string; square: string } | null;
-    check: boolean;
-    mate: boolean;
-  },
-): { quality: MoveQuality; reasonKey: string; reasonParams?: Record<string, string | number> } {
-  if (opts.mate) return { quality: 'great', reasonKey: 'reason.mate' };
-  if (opts.forced) return { quality: 'forced', reasonKey: 'reason.forced' };
-  if (opts.missedMate) return { quality: 'blunder', reasonKey: 'reason.missedMate' };
-  if (opts.allowsMate) return { quality: 'blunder', reasonKey: 'reason.allowsMate' };
-  if (loss > 250) {
+  winDrop: number,
+  opts: MotifInput,
+): { quality: MoveQuality; reasonKey: string; reasonParams?: Record<string, string | number>; motifKey: string } {
+  const motifKey = motifFor(loss, winDrop, opts);
+  if (opts.mate) return { quality: 'great', reasonKey: 'reason.mate', motifKey };
+  if (opts.forced) return { quality: 'forced', reasonKey: 'reason.forced', motifKey };
+  if (opts.missedMate) return { quality: 'blunder', reasonKey: 'reason.missedMate', motifKey };
+  if (opts.allowsMate) return { quality: 'blunder', reasonKey: 'reason.allowsMate', motifKey };
+  if (loss > 250 || winDrop > 0.28) {
     return opts.hanging
-      ? { quality: 'blunder', reasonKey: 'reason.hanging', reasonParams: { piece: opts.hanging.type, square: opts.hanging.square.toUpperCase() } }
-      : { quality: 'blunder', reasonKey: 'reason.bigLoss', reasonParams: { pawns: (loss / 100).toFixed(1) } };
+      ? { quality: 'blunder', reasonKey: 'reason.hanging', reasonParams: { piece: opts.hanging.type, square: opts.hanging.square.toUpperCase() }, motifKey }
+      : { quality: 'blunder', reasonKey: 'reason.bigLoss', reasonParams: { pawns: (loss / 100).toFixed(1) }, motifKey };
   }
-  if (loss > 120) {
+  if (loss > 120 || winDrop > 0.14) {
     return opts.hanging
-      ? { quality: 'mistake', reasonKey: 'reason.hanging', reasonParams: { piece: opts.hanging.type, square: opts.hanging.square.toUpperCase() } }
-      : { quality: 'mistake', reasonKey: 'reason.loss', reasonParams: { pawns: (loss / 100).toFixed(1) } };
+      ? { quality: 'mistake', reasonKey: 'reason.hanging', reasonParams: { piece: opts.hanging.type, square: opts.hanging.square.toUpperCase() }, motifKey }
+      : { quality: 'mistake', reasonKey: 'reason.loss', reasonParams: { pawns: (loss / 100).toFixed(1) }, motifKey };
   }
-  if (loss > 55) return { quality: 'inaccuracy', reasonKey: 'reason.inaccuracy', reasonParams: { pawns: (loss / 100).toFixed(1) } };
-  if (opts.brilliant && loss <= 30) return { quality: 'brilliant', reasonKey: 'reason.brilliant' };
-  if (opts.book && loss <= 60) return { quality: 'book', reasonKey: 'reason.book' };
-  if (opts.check && loss <= 35) return { quality: 'great', reasonKey: 'reason.check' };
-  if (loss <= 12 && opts.playedUci === opts.bestUci) return { quality: 'best', reasonKey: 'reason.best' };
-  if (loss <= 30) return { quality: 'great', reasonKey: 'reason.great' };
-  return { quality: 'good', reasonKey: 'reason.good' };
+  if (loss > 55 || winDrop > 0.06) return { quality: 'inaccuracy', reasonKey: 'reason.inaccuracy', reasonParams: { pawns: (loss / 100).toFixed(1) }, motifKey };
+  if (opts.brilliant && loss <= 30) return { quality: 'brilliant', reasonKey: 'reason.brilliant', motifKey };
+  if (opts.book && loss <= 60) return { quality: 'book', reasonKey: 'reason.book', motifKey };
+  if (opts.check && loss <= 35) return { quality: 'great', reasonKey: 'reason.check', motifKey };
+  if (loss <= 12 && opts.playedUci === opts.bestUci) return { quality: 'best', reasonKey: 'reason.best', motifKey };
+  if (loss <= 30) return { quality: 'great', reasonKey: 'reason.great', motifKey };
+  return { quality: 'good', reasonKey: 'reason.good', motifKey };
 }
 
 function toWhiteScore(score: EngineScore): EngineScore {
@@ -158,6 +232,7 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
     let scoreBefore: EngineScore;
     let scoreAfter: EngineScore;
     let bestUci: string | undefined;
+    let playedEval: EngineEvaluation | null = null;
     if (bestEval) {
       scoreBefore = scoreFromEngine(bestEval);
       bestUci = bestEval.bestMove || undefined;
@@ -165,7 +240,7 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
         // Engine confirms the played move is best: zero centipawn loss
         scoreAfter = scoreBefore;
       } else {
-        const playedEval = await getEngineEval(fens[ply], playedUci);
+        playedEval = await getEngineEval(fens[ply], playedUci);
         scoreAfter = playedEval ? scoreFromEngine(playedEval) : scoreFromEngine(await getEngineEval(fens[ply + 1]) ?? bestEval);
       }
     } else {
@@ -177,6 +252,9 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
       return evaluations;
     }
     const loss = Math.max(0, scoreToCp(scoreBefore, mover) - scoreToCp(scoreAfter, mover));
+    const winBefore = mover === 'w' ? evalToWinProbability(scoreBefore) : 1 - evalToWinProbability(scoreBefore);
+    const winAfter = mover === 'w' ? evalToWinProbability(scoreAfter) : 1 - evalToWinProbability(scoreAfter);
+    const winLoss = Math.max(0, winBefore - winAfter);
     const hanging = findHangingPiece(after);
     const check = after.inCheck();
     const mate = after.isCheckmate();
@@ -191,7 +269,28 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
       (mover === 'w' ? matAfter.black - matBefore.black : matAfter.white - matBefore.white);
     const brilliant = wasPieceSacrificed(before, playedUci) && loss <= 30 && scoreToCp(scoreAfter, mover) > 80 && materialDeltaForMover <= 1;
 
-    const { quality, reasonKey, reasonParams } = classify(loss, {
+    const bestReason = bestUci && bestUci !== playedUci
+      ? describeBestMove(before, bestUci)
+      : { key: 'reason.bestPositional', params: {} };
+    let threatSan: string | undefined;
+    if (playedEval?.pv?.length) {
+      threatSan = uciToSan(after, playedEval.pv[0]);
+    }
+    const threatCapture = bestCapture(after);
+    let bestLineAfter: Chess | undefined;
+    if (bestEval?.pv?.length) {
+      const line = new Chess(before.fen());
+      try {
+        const first = bestEval.pv[0];
+        line.move({
+          from: first.slice(0, 2) as Square,
+          to: first.slice(2, 4) as Square,
+          promotion: first.slice(4) || undefined,
+        });
+        bestLineAfter = line;
+      } catch { /* ignore invalid PV */ }
+    }
+    const { quality, reasonKey, reasonParams, motifKey } = classify(loss, winLoss, {
       playedUci,
       bestUci,
       forced: before.moves().length === 1,
@@ -203,6 +302,44 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
       check,
       mate,
     });
+
+    const insight = buildMoveInsight({
+      before,
+      after,
+      uci: playedUci,
+      bestUci,
+      bestLineAfter,
+      quality,
+      loss,
+      winBefore,
+      winAfter,
+      mate,
+      missedMate,
+      allowsMate,
+      book: isOpeningMove(ply, sans),
+      brilliant,
+      check,
+      ply,
+      threatSan,
+      threatCapture,
+    });
+
+    let pvSan: string | undefined;
+    if (bestEval?.pv?.length) {
+      const pvChess = new Chess(fens[ply]);
+      const pvMoves: string[] = [];
+      for (const uci of bestEval.pv.slice(0, 8)) {
+        try {
+          const m = pvChess.move({
+            from: uci.slice(0, 2) as Square,
+            to: uci.slice(2, 4) as Square,
+            promotion: uci.slice(4) || undefined,
+          });
+          pvMoves.push(m.san);
+        } catch { break; }
+      }
+      if (pvMoves.length) pvSan = pvMoves.join(' ');
+    }
 
     const evalEntry: MoveEvaluation = {
       ply,
@@ -216,10 +353,16 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
       quality,
       bestMove: bestUci,
       bestSan: bestUci ? uciToSan(new Chess(fens[ply]), bestUci) : undefined,
+      pvSan,
+      motifKey,
+      bestReasonKey: bestReason.key,
+      bestReasonParams: bestReason.params,
+      threatSan,
+      insight,
       depth: bestEval?.depth ?? 0,
       source: bestEval && engineWorks ? 'stockfish' : 'heuristic',
       reasonKey,
-      reasonParams: { ...reasonParams, ...(hanging ? {} : {}) },
+      reasonParams,
       comment: game.comments?.[ply],
     };
     evaluations.push(evalEntry);

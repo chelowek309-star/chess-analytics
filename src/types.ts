@@ -62,6 +62,21 @@ export interface EngineEvaluation extends EngineScore {
   source: 'stockfish' | 'heuristic';
 }
 
+export interface MoveInsight {
+  consequenceKey: string;
+  consequenceParams?: Record<string, string | number>;
+  bestPurposeKey: string;
+  bestPurposeParams?: Record<string, string | number>;
+  threatKey?: string;
+  threatParams?: Record<string, string | number>;
+  tags: string[];
+  winBefore: number;
+  winAfter: number;
+  materialLost: number;
+  fork?: boolean;
+  pin?: boolean;
+}
+
 export interface MoveEvaluation {
   ply: number;
   san: string;
@@ -77,6 +92,17 @@ export interface MoveEvaluation {
   quality: MoveQuality;
   bestMove?: string;
   bestSan?: string;
+  /** Principal variation from bestEval in SAN, starting with the best move */
+  pvSan?: string;
+  /** Short tactical/strategic motif key for the played move */
+  motifKey?: string;
+  /** Translation key describing why the engine's best move is better */
+  bestReasonKey?: string;
+  bestReasonParams?: Record<string, string | number>;
+  /** Opponent's strongest reply to the played move (SAN) */
+  threatSan?: string;
+  /** Structured tactical/strategic insight */
+  insight?: MoveInsight;
   depth: number;
   source: 'stockfish' | 'heuristic';
   /** Translation key for the generated explanation */
@@ -95,7 +121,7 @@ export interface AnalysisState {
 }
 
 export type Language = 'ru' | 'en';
-export type ThemeName = 'neon-dark' | 'neon-light' | 'club-dark' | 'club-light';
+export type ThemeName = 'dark' | 'light';
 
 export interface UserAccount {
   id: string;
