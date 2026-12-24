@@ -1,0 +1,36 @@
+Chess Analytics — Third-Party Notices (v1.0.0)
+=============================================
+
+This project is distributed under the GNU General Public License v3.0 only
+(see LICENSE). Because the application embeds a GPL-3.0 chess engine in its
+single-file bundle, derivative works must comply with GPL-3.0.
+
+Embedded chess engine
+---------------------
+Stockfish 10 (Multi-Variant, 2019-08-15)
+Copyright (C) T. Romstad, M. Costalba, J. Kiiski, G. Linscott
+Multi-variant support: D. Dugovic and contributors
+WebAssembly / asm.js compilation: Niklas Fiekas ("stockfish.js" 10.0.2)
+License: GNU General Public License v3.0 (GPL-3.0)
+Source: https://github.com/niklasf/stockfish.js
+The Stockfish WebAssembly binary (stockfish.wasm) and its Emscripten loader
+(stockfish.wasm.js) are embedded verbatim in src/utils/stockfishWasm.ts and
+instantiated locally in a Web Worker; no network access is required.
+
+Runtime libraries (bundled dependencies)
+----------------------------------------
+- chess.js 1.4.0 — Copyright (c) 2025 Jeff Hlywa, BSD-2-Clause
+- React 19.2.3 / React DOM 19.2.3 — MIT License (Meta Platforms, Inc.)
+- clsx 2.1.1 — MIT License
+- tailwind-merge 3.4.0 — MIT License
+- Tailwind CSS 4.1.17 — MIT License
+- Vite 7.3.2, @vitejs/plugin-react 5.1.1, vite-plugin-singlefile 2.3.0 — MIT License
+- TypeScript 5.9.3 — Apache-2.0 License
+
+Game data
+---------
+The 20 annotated classic games in src/data/curatedGames.ts were extracted from
+the public "famous_games.pgn" collection (mcostalba/chess_db), which gathers
+historical games with annotations by various chess authors and editors.
+The remaining 480 catalog games are deterministically generated from standard
+opening theory sequences using chess.js.

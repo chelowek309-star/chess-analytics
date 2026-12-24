@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify (typecheck + build)
+        run: npm run verify
+
+      - name: Prepare standalone HTML and checksum
+        run: |
+          ASSET="ChessAnalytics-${GITHUB_REF_NAME}.html"
+          cp dist/index.html "$ASSET"
+          sha256sum "$ASSET" > "${ASSET}.sha256"
+          cat "${ASSET}.sha256"
+
+      - name: Create release and attach assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ChessAnalytics-${{ github.ref_name }}.html
+            ChessAnalytics-${{ github.ref_name }}.html.sha256
