@@ -37,6 +37,7 @@ export function GameReport({ evaluations, totalMoves, currentPly, onSelectPly }:
   const { language, t } = useLanguage();
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(440);
+  const [hoverPly, setHoverPly] = useState<number | null>(null);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -77,7 +78,7 @@ export function GameReport({ evaluations, totalMoves, currentPly, onSelectPly }:
         </span>
       </div>
 
-      <div ref={boxRef} className="px-2 pt-2">
+      <div ref={boxRef} className="relative px-2 pt-2">
         <svg
           width={width}
           height={CHART_H}
@@ -88,6 +89,13 @@ export function GameReport({ evaluations, totalMoves, currentPly, onSelectPly }:
             const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
             onSelectPly(Math.round(ratio * totalMoves));
           }}
+          onMouseMove={(e) => {
+            if (totalMoves <= 0) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            setHoverPly(Math.round(ratio * totalMoves));
+          }}
+          onMouseLeave={() => setHoverPly(null)}
         >
           <defs>
             <clipPath id="eval-top"><rect x="0" y="0" width={width} height={mid} /></clipPath>
@@ -120,6 +128,12 @@ export function GameReport({ evaluations, totalMoves, currentPly, onSelectPly }:
               />
             );
           })}
+          {hoverPly !== null && hoverPly !== currentPly && (
+            <line
+              x1={xOf(hoverPly)} y1="0" x2={xOf(hoverPly)} y2={CHART_H}
+              stroke="var(--text)" strokeOpacity="0.35" strokeWidth="1" strokeDasharray="3 3"
+            />
+          )}
           <line x1={markerX} y1="0" x2={markerX} y2={CHART_H} stroke="var(--accent)" strokeWidth="1.5" />
           {hasData && (
             <circle
@@ -132,6 +146,19 @@ export function GameReport({ evaluations, totalMoves, currentPly, onSelectPly }:
             />
           )}
         </svg>
+        {hoverPly !== null && hasData && (() => {
+          const p = points.find((x) => x.ply === hoverPly);
+          if (!p) return null;
+          const left = Math.max(4, Math.min(width - 96, xOf(hoverPly) - 44));
+          return (
+            <div
+              className="pointer-events-none absolute mono text-[10px] font-semibold px-2 py-0.5 rounded"
+              style={{ left, top: 8, background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}
+            >
+              {Math.round(p.pct)}% / {Math.round(100 - p.pct)}%
+            </div>
+          );
+        })()}
       </div>
       <div className="mono flex justify-between px-4 pb-2.5 text-[10px]" style={{ color: 'var(--muted)' }}>
         <span>0</span><span>{t('evalFromWhite')}</span><span>{totalMoves}</span>

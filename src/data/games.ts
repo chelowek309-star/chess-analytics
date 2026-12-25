@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import type { CatalogEntry, ChessGame, GameResult } from '@/types';
-import { CURATED_SEEDS } from './curatedGames';
+import { CURATED_SEEDS, type CuratedGameSeed } from './curatedGames';
+import { REAL_GAME_SEEDS } from './realGames';
 import { detectOpening } from '@/utils/chessEngine';
 
 export interface OpeningLine {
@@ -87,7 +88,7 @@ interface GeneratedDescriptor {
   plyCount: number;
 }
 
-const GENERATED_COUNT = 1200;
+const GENERATED_COUNT = 2505;
 const DESCRIPTORS: GeneratedDescriptor[] = Array.from({ length: GENERATED_COUNT }, (_, i) => {
   const rand = mulberry32(hashString(`chess-analytics-${i + 1}`));
   const whiteIdx = Math.floor(rand() * GMS.length);
@@ -162,7 +163,8 @@ function materializeGenerated(desc: GeneratedDescriptor): ChessGame {
   };
 }
 
-const CURATED_GAMES: ChessGame[] = CURATED_SEEDS.map((seed) => {
+const ALL_REAL_SEEDS: CuratedGameSeed[] = [...CURATED_SEEDS, ...REAL_GAME_SEEDS];
+const CURATED_GAMES: ChessGame[] = ALL_REAL_SEEDS.map((seed) => {
   const opening = detectOpening(seed.moves);
   return {
     id: seed.id,
@@ -206,12 +208,15 @@ export const CATALOG_ENTRIES: CatalogEntry[] = [
 
 export const ALL_GAMES: ChessGame[] = CURATED_GAMES;
 
+const DESCRIPTOR_BY_ID = new Map(DESCRIPTORS.map((d) => [d.id, d]));
+const ENTRY_BY_ID = new Map(CATALOG_ENTRIES.map((e) => [e.id, e]));
+
 export function getGameById(id: string): ChessGame | undefined {
   const curated = CURATED_BY_ID.get(id);
   if (curated) return curated;
   const cached = MATERIALIZED.get(id);
   if (cached) return cached;
-  const desc = DESCRIPTORS.find((d) => d.id === id);
+  const desc = DESCRIPTOR_BY_ID.get(id);
   if (!desc) return undefined;
   const game = materializeGenerated(desc);
   MATERIALIZED.set(id, game);
@@ -219,7 +224,7 @@ export function getGameById(id: string): ChessGame | undefined {
 }
 
 export function getCatalogEntry(id: string): CatalogEntry | undefined {
-  return CATALOG_ENTRIES.find((e) => e.id === id);
+  return ENTRY_BY_ID.get(id);
 }
 
 export function toCatalogEntry(game: ChessGame): CatalogEntry {

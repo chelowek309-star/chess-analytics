@@ -203,6 +203,7 @@ button { cursor: pointer; }
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
 }
 .square-highlight { position: relative; }
 .board-coord {
@@ -215,16 +216,17 @@ button { cursor: pointer; }
 }
 .eval-track {
   position: relative;
-  width: 22px;
+  width: 24px;
   background: #131315;
   flex-shrink: 0;
+  border-right: 1px solid var(--border-strong);
 }
 .eval-white {
   position: absolute;
   left: 0;
   right: 0;
   background: #eeefea;
-  transition: height 0.28s ease, bottom 0.28s ease;
+  transition: height 0.3s cubic-bezier(0.22, 0.85, 0.28, 1), bottom 0.3s cubic-bezier(0.22, 0.85, 0.28, 1);
 }
 .eval-tick {
   position: absolute;
@@ -234,10 +236,35 @@ button { cursor: pointer; }
   background: rgba(128, 128, 128, 0.5);
 }
 
-@keyframes piece-slide {
-  from { transform: translate(var(--dx, 0), var(--dy, 0)); }
-  to { transform: translate(0, 0); }
+/* Piece motion — chess.com / Lichess-style smooth glide, capture fade, landing pulse */
+.piece-cell {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
 }
-.piece-animate { animation: piece-slide 0.16s ease-out; }
+.piece-shadow img {
+  filter: drop-shadow(0 1px 1.6px rgba(0, 0, 0, 0.42));
+}
+@keyframes piece-glide {
+  0% { transform: translate(var(--dx, 0), var(--dy, 0)) scale(1.04); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes piece-capture {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.72); }
+}
+@keyframes square-land {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+.square-land { animation: square-land 0.32s ease-out both; }
+.turn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: turn-pulse 1.8s ease-in-out infinite;
+}
+@keyframes turn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 .fade-in { animation: fade-in 0.14s ease both; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

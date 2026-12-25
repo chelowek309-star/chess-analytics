@@ -12,10 +12,9 @@ import {
   uciToSan,
 } from './chessEngine';
 import { stockfish } from './stockfish';
-import { bestCapture, buildMoveInsight } from './tactics';
+import { bestCapture, buildMoveInsight, PIECE_VALUE as VAL } from './tactics';
 
 export interface AnalysisOptions {
-  timeMs?: number;
   onUpdate?: (evaluations: MoveEvaluation[], progress: number) => void;
   isCancelled?: () => boolean;
 }
@@ -44,25 +43,6 @@ function wasPieceSacrificed(chessBefore: Chess, uci: string): boolean {
   return values[moving.type] > gained + 1;
 }
 
-function findHangingPiece(chessAfter: Chess): { type: string; square: string } | null {
-  const turn = chessAfter.turn(); // opponent to move after our move
-  let worst: { type: string; square: string; value: number } | null = null;
-  const values: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-  for (const row of chessAfter.board()) {
-    for (const piece of row) {
-      if (!piece || piece.color === turn) continue;
-      if (piece.type === 'k') continue;
-      const square = piece.square;
-      const attacked = chessAfter.isAttacked(square, turn);
-      const defended = chessAfter.isAttacked(square, piece.color);
-      if (attacked && !defended && (!worst || values[piece.type] > worst.value)) {
-        worst = { type: piece.type, square, value: values[piece.type] };
-      }
-    }
-  }
-  return worst ? { type: worst.type, square: worst.square } : null;
-}
-
 interface MotifInput {
   playedUci: string;
   bestUci?: string;
@@ -76,58 +56,6 @@ interface MotifInput {
   mate: boolean;
 }
 
-const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-
-/** Derive a concrete chess explanation of what the engine's best move achieves. */
-function describeBestMove(before: Chess, bestUci: string): { key: string; params: Record<string, string | number> } {
-  if (!bestUci || bestUci.length < 4) return { key: 'reason.bestPositional', params: {} };
-  const mover = before.turn();
-  const enemy: 'w' | 'b' = mover === 'w' ? 'b' : 'w';
-  const work = new Chess(before.fen());
-  let move;
-  try {
-    move = work.move({
-      from: bestUci.slice(0, 2) as Square,
-      to: bestUci.slice(2, 4) as Square,
-      promotion: bestUci.slice(4) || undefined,
-    });
-  } catch {
-    return { key: 'reason.bestPositional', params: {} };
-  }
-  const params: Record<string, string | number> = { piece: move.piece, square: move.to.toUpperCase() };
-  if (move.captured) return { key: 'reason.bestCapture', params: { ...params, captured: move.captured } };
-  if (move.promotion) return { key: 'reason.bestPromote', params };
-  if (work.inCheck()) return { key: 'reason.bestCheck', params };
-  if (before.isAttacked(move.from, enemy)) {
-    return { key: 'reason.bestEscape', params: { ...params, square: move.from.toUpperCase() } };
-  }
-  if (move.san.startsWith('O-O')) return { key: 'reason.bestCastle', params };
-
-  // Does the best move defend one of our pieces that was hanging before?
-  for (const row of before.board()) {
-    for (const piece of row) {
-      if (!piece || piece.color !== mover || piece.type === 'k' || piece.square === move.from) continue;
-      if (before.isAttacked(piece.square, enemy) && !before.isAttacked(piece.square, mover) && work.isAttacked(piece.square, mover)) {
-        return { key: 'reason.bestDefend', params: { piece: piece.type, square: piece.square.toUpperCase() } };
-      }
-    }
-  }
-  // Does the best move create a new threat against an enemy piece?
-  const movingValue = PIECE_VALUE[move.piece] ?? 0;
-  for (const row of work.board()) {
-    for (const piece of row) {
-      if (!piece || piece.color !== enemy || piece.type === 'k') continue;
-      if (!before.isAttacked(piece.square, mover) && work.isAttacked(piece.square, mover) && (PIECE_VALUE[piece.type] ?? 0) >= movingValue) {
-        return { key: 'reason.bestThreat', params: { piece: piece.type, square: piece.square.toUpperCase() } };
-      }
-    }
-  }
-  const backRank = mover === 'w' ? '1' : '8';
-  if ((move.piece === 'n' || move.piece === 'b') && move.from[1] === backRank && move.to[1] !== backRank) {
-    return { key: 'reason.bestDevelop', params };
-  }
-  return { key: 'reason.bestPositional', params };
-}
 
 function motifFor(loss: number, winDrop: number, opts: MotifInput): string {
   if (opts.mate) return 'motif.mate';
@@ -187,7 +115,7 @@ function heuristicScore(fen: string): EngineScore {
 }
 
 export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}): Promise<MoveEvaluation[]> {
-  const { timeMs = 120, onUpdate, isCancelled } = options;
+  const { onUpdate, isCancelled } = options;
   const { fens, sans, ucis } = buildPositions(game.moves);
   const total = ucis.length;
   const evaluations: MoveEvaluation[] = [];
@@ -205,30 +133,31 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
   }
 
   let engineWorks = stockfish.isReady;
-  const getEngineEval = async (fen: string, searchMoves?: string): Promise<EngineEvaluation | null> => {
+  const getEngineEval = async (fen: string, searchMoves?: string, depth = 11): Promise<EngineEvaluation | null> => {
     if (!engineWorks || !stockfish.isReady) return null;
     try {
-      return await stockfish.analyze(fen, Math.max(timeMs, 150), 12, searchMoves);
+      return await stockfish.analyze(fen, 0, depth, searchMoves);
     } catch {
       engineWorks = false;
       return null;
     }
   };
+  let lastUpdate = 0;
+  const notify = (force = false) => {
+    const now = performance.now();
+    if (!force && now - lastUpdate < 90) return;
+    lastUpdate = now;
+    onUpdate?.([...evaluations], (evaluations.length) / Math.max(total, 1));
+  };
 
   for (let ply = 0; ply < total; ply++) {
-    if (isCancelled?.()) {
-      stockfish.cancel();
-      return evaluations;
-    }
+    if (isCancelled?.()) return evaluations;
     const before = boards[ply];
     const after = boards[ply + 1];
     const mover: 'w' | 'b' = before.turn();
     const playedUci = ucis[ply];
     const bestEval = await getEngineEval(fens[ply]);
-    if (isCancelled?.()) {
-      stockfish.cancel();
-      return evaluations;
-    }
+    if (isCancelled?.()) return evaluations;
     let scoreBefore: EngineScore;
     let scoreAfter: EngineScore;
     let bestUci: string | undefined;
@@ -240,22 +169,22 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
         // Engine confirms the played move is best: zero centipawn loss
         scoreAfter = scoreBefore;
       } else {
-        playedEval = await getEngineEval(fens[ply], playedUci);
+        playedEval = await getEngineEval(fens[ply], playedUci, 9);
         scoreAfter = playedEval ? scoreFromEngine(playedEval) : scoreFromEngine(await getEngineEval(fens[ply + 1]) ?? bestEval);
       }
     } else {
       scoreBefore = heuristicScore(fens[ply]);
       scoreAfter = heuristicScore(fens[ply + 1]);
     }
-    if (isCancelled?.()) {
-      stockfish.cancel();
-      return evaluations;
-    }
+    if (isCancelled?.()) return evaluations;
     const loss = Math.max(0, scoreToCp(scoreBefore, mover) - scoreToCp(scoreAfter, mover));
     const winBefore = mover === 'w' ? evalToWinProbability(scoreBefore) : 1 - evalToWinProbability(scoreBefore);
     const winAfter = mover === 'w' ? evalToWinProbability(scoreAfter) : 1 - evalToWinProbability(scoreAfter);
     const winLoss = Math.max(0, winBefore - winAfter);
-    const hanging = findHangingPiece(after);
+    const threatCapture = bestCapture(after);
+    const hanging = threatCapture && threatCapture.gain >= (VAL[threatCapture.victim] ?? 99)
+      ? { type: threatCapture.victim, square: threatCapture.square }
+      : null;
     const check = after.inCheck();
     const mate = after.isCheckmate();
     const beforeMate = scoreBefore.mate;
@@ -269,14 +198,11 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
       (mover === 'w' ? matAfter.black - matBefore.black : matAfter.white - matBefore.white);
     const brilliant = wasPieceSacrificed(before, playedUci) && loss <= 30 && scoreToCp(scoreAfter, mover) > 80 && materialDeltaForMover <= 1;
 
-    const bestReason = bestUci && bestUci !== playedUci
-      ? describeBestMove(before, bestUci)
-      : { key: 'reason.bestPositional', params: {} };
+    const bestReason = { key: 'reason.bestPositional', params: {} as Record<string, string | number> };
     let threatSan: string | undefined;
     if (playedEval?.pv?.length) {
       threatSan = uciToSan(after, playedEval.pv[0]);
     }
-    const threatCapture = bestCapture(after);
     let bestLineAfter: Chess | undefined;
     if (bestEval?.pv?.length) {
       const line = new Chess(before.fen());
@@ -290,11 +216,12 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
         bestLineAfter = line;
       } catch { /* ignore invalid PV */ }
     }
+    const inBook = isOpeningMove(ply, sans);
     const { quality, reasonKey, reasonParams, motifKey } = classify(loss, winLoss, {
       playedUci,
       bestUci,
       forced: before.moves().length === 1,
-      book: isOpeningMove(ply, sans),
+      book: inBook,
       brilliant,
       allowsMate,
       missedMate,
@@ -316,7 +243,7 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
       mate,
       missedMate,
       allowsMate,
-      book: isOpeningMove(ply, sans),
+      book: inBook,
       brilliant,
       check,
       ply,
@@ -366,7 +293,7 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
       comment: game.comments?.[ply],
     };
     evaluations.push(evalEntry);
-    onUpdate?.([...evaluations], (ply + 1) / Math.max(total, 1));
+    notify(ply === total - 1);
   }
   return evaluations;
 }

@@ -2,7 +2,7 @@ import { Chess, type Square } from 'chess.js';
 import type { MoveQuality } from '@/types';
 import { materialBalance } from './chessEngine';
 
-const VAL: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+export const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const RAYS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const FILES = 'abcdefgh';
 
@@ -23,19 +23,26 @@ export interface CaptureThreat {
 /** Strongest material-winning capture available to the side to move (1-ply SEE approximation). */
 export function bestCapture(chess: Chess): CaptureThreat | null {
   const defender = chess.turn() === 'w' ? 'b' : 'w';
-  const candidates: CaptureThreat[] = [];
-  for (const m of chess.moves({ verbose: true })) {
-    if (!m.captured) continue;
-    const next = new Chess(chess.fen());
-    try { next.move(m); } catch { continue; }
-    const mate = next.isCheckmate();
-    const attackedBack = next.isAttacked(m.to as Square, defender);
-    const gain = mate ? 20 : (VAL[m.captured] ?? 0) - (attackedBack ? (VAL[m.piece] ?? 0) : 0);
+  const captures = chess.moves({ verbose: true })
+    .filter((m) => m.captured)
+    .sort((a, b) => (PIECE_VALUE[b.captured!] ?? 0) - (PIECE_VALUE[a.captured!] ?? 0));
+  let best: CaptureThreat | null = null;
+  for (const m of captures) {
+    // 20 is the maximum possible gain (mate), so nothing left can beat it.
+    if (best && best.gain >= 20) break;
+    // Reuse the board via move/undo instead of cloning a Chess instance per capture.
+    chess.move(m);
+    const mate = chess.isCheckmate();
+    const attackedBack = chess.isAttacked(m.to as Square, defender);
+    chess.undo();
+    const victimValue = PIECE_VALUE[m.captured!] ?? 0;
+    const gain = mate ? 20 : victimValue - (attackedBack ? (PIECE_VALUE[m.piece] ?? 0) : 0);
     if (gain < 1) continue;
-    candidates.push({ attackerPiece: m.piece, from: m.from, victim: m.captured, square: m.to, gain, mate });
+    if (!best || gain > best.gain || (gain === best.gain && mate && !best.mate)) {
+      best = { attackerPiece: m.piece, from: m.from, victim: m.captured!, square: m.to, gain, mate };
+    }
   }
-  candidates.sort((a, b) => b.gain - a.gain || (b.mate ? 1 : 0) - (a.mate ? 1 : 0));
-  return candidates[0] ?? null;
+  return best;
 }
 
 /** Is the piece that just moved immediately under attack and worth less than the attacker? */
@@ -46,7 +53,7 @@ export function movedPieceExposed(after: Chess, uci: string): { type: string; sq
   const enemy: 'w' | 'b' = piece.color === 'w' ? 'b' : 'w';
   if (!after.isAttacked(to, enemy)) return null;
   const defended = after.isAttacked(to, piece.color);
-  if (defended && (VAL[piece.type] ?? 0) >= 4) return null;
+  if (defended && (PIECE_VALUE[piece.type] ?? 0) >= 4) return null;
   return { type: piece.type, square: to };
 }
 
@@ -56,18 +63,18 @@ export function detectFork(after: Chess, uci: string): { square: string; target:
   const moved = after.get(to);
   if (!moved) return null;
   const enemy: 'w' | 'b' = moved.color === 'w' ? 'b' : 'w';
-  const ownVal = VAL[moved.type] ?? 0;
+  const ownVal = PIECE_VALUE[moved.type] ?? 0;
   const targets: { type: string; square: string }[] = [];
   for (const row of after.board()) {
     for (const p of row) {
       if (!p || p.color !== enemy || p.type === 'k') continue;
       if (!after.isAttacked(p.square, moved.color)) continue;
       const undefended = !after.isAttacked(p.square, enemy);
-      if (undefended || (VAL[p.type] ?? 0) > ownVal) targets.push({ type: p.type, square: p.square });
+      if (undefended || (PIECE_VALUE[p.type] ?? 0) > ownVal) targets.push({ type: p.type, square: p.square });
     }
   }
   if (targets.length < 2) return null;
-  targets.sort((a, b) => (VAL[b.type] ?? 0) - (VAL[a.type] ?? 0));
+  targets.sort((a, b) => (PIECE_VALUE[b.type] ?? 0) - (PIECE_VALUE[a.type] ?? 0));
   return { square: to, target: targets[0].type, targetSquare: targets[0].square };
 }
 
@@ -95,7 +102,7 @@ export function detectPin(after: Chess, uci: string): { pinner: string; pinnerSq
       if (!p) continue;
       if (!first) first = { type: p.type, square: sq, color: p.color };
       else {
-        if (first.color === moved.color && first.square === to && p.color === enemy && (VAL[p.type] ?? 0) > (VAL[first.type] ?? 0)) {
+        if (first.color === moved.color && first.square === to && p.color === enemy && (PIECE_VALUE[p.type] ?? 0) > (PIECE_VALUE[first.type] ?? 0)) {
           return { pinner: first.type, pinnerSquare: first.square, pinned: p.type, pinnedSquare: sq };
         }
         break;
@@ -276,7 +283,7 @@ export function buildMoveInsight(input: InsightInput): MoveInsight {
         bestPurposeParams = { ...bestPurposeParams, square: m.from.toUpperCase() };
       } else if (m.san === 'O-O' || m.san === 'O-O-O') {
         bestPurposeKey = 'tactic.bestCastle';
-      } else if (enemyThreat && (VAL[enemyThreat.victim] ?? 0) >= 3) {
+      } else if (enemyThreat && (PIECE_VALUE[enemyThreat.victim] ?? 0) >= 3) {
         bestPurposeKey = 'tactic.bestThreat';
         bestPurposeParams = { ...bestPurposeParams, threat: enemyThreat.victim, threatSquare: enemyThreat.square.toUpperCase() };
       } else {
@@ -295,7 +302,7 @@ export function buildMoveInsight(input: InsightInput): MoveInsight {
         if (defended) {
           bestPurposeKey = 'tactic.bestDefend';
           bestPurposeParams = { piece: defended.type, square: defended.square.toUpperCase() };
-        } else if (threatBefore && (threatBefore.square === m.to || (work.isAttacked(m.to, mover) && (VAL[threatBefore.victim] ?? 0) >= 1))) {
+        } else if (threatBefore && (threatBefore.square === m.to || (work.isAttacked(m.to, mover) && (PIECE_VALUE[threatBefore.victim] ?? 0) >= 1))) {
           bestPurposeKey = 'tactic.bestBlock';
           bestPurposeParams = { square: m.to.toUpperCase(), victim: threatBefore.victim, victimSquare: threatBefore.square.toUpperCase() };
         } else {

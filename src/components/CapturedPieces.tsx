@@ -38,12 +38,12 @@ export function CapturedPieces({ fen, color, materialDiff }: CapturedPiecesProps
   return (
     <span className="flex items-center gap-1.5 shrink-0" title="Забранные фигуры / Captured pieces">
       <span
-        className="flex items-center px-1.5 py-0.5 rounded"
-        style={{ background: 'var(--captured-bg)' }}
+        className="flex items-center px-1.5 py-0.5 rounded-[6px]"
+        style={{ background: enemy === 'w' ? '#30312e' : '#deded8' }}
       >
         {captured.flatMap(({ type, count }) =>
           Array.from({ length: count }, (_, i) => (
-            <span key={`${type}-${i}`} className="block -ml-[6px] first:ml-0" style={{ width: 16, height: 16 }}>
+            <span key={`${type}-${i}`} className="block -ml-[5px] first:ml-0" style={{ width: 17, height: 17 }}>
               <ChessPiece type={type as 'p' | 'n' | 'b' | 'r' | 'q'} color={enemy} />
             </span>
           )),

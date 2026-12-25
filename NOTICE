@@ -1,4 +1,4 @@
-Chess Analytics — Third-Party Notices (v1.2.0)
+Chess Analytics — Third-Party Notices (v1.2.3)
 =============================================
 
 This project is distributed under the GNU General Public License v3.0 only
@@ -38,8 +38,9 @@ Runtime libraries (bundled dependencies)
 
 Game data
 ---------
-The 20 annotated classic games in src/data/curatedGames.ts were extracted from
-the public "famous_games.pgn" collection (mcostalba/chess_db), which gathers
-historical games with annotations by various chess authors and editors.
-The remaining 480 catalog games are deterministically generated from standard
-opening theory sequences using chess.js.
+The 20 annotated classic games in src/data/curatedGames.ts and the 475 additional
+historical games in src/data/realGames.ts (495 real games with ~6,200 original
+annotations in total) were extracted from the public "famous_games.pgn" collection
+(mcostalba/chess_db), which gathers historical games with annotations by various
+chess authors and editors. The remaining 2505 catalog games are deterministically
+generated from standard opening theory sequences using chess.js.

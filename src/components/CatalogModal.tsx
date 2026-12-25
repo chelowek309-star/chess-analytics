@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { CatalogEntry } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { IconShuffle } from './Icons';
 import { GameCard } from './GameCard';
+import { localizeOpening, localizePlayer, localizeTournament } from '@/i18n/localize';
 
 interface CatalogModalProps {
   entries: CatalogEntry[];
@@ -20,6 +21,7 @@ type TabKey = 'all' | 'curated' | 'uploaded' | 'saved';
 export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', savedIds, selectedId }: CatalogModalProps) {
   const { language, t } = useLanguage();
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [year, setYear] = useState('');
   const [result, setResult] = useState('');
   const [opening, setOpening] = useState('');
@@ -37,15 +39,19 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
   }, [onClose]);
 
   const years = useMemo(() => Array.from(new Set(entries.map((e) => e.year))).sort((a, b) => b - a), [entries]);
-  const openings = useMemo(() => Array.from(new Set(entries.map((e) => e.opening))).sort(), [entries]);
+  const openings = useMemo(
+    () => Array.from(new Set(entries.map((e) => e.opening)))
+      .sort((a, b) => localizeOpening(a, language).localeCompare(localizeOpening(b, language), language)),
+    [entries, language],
+  );
   const players = useMemo(() => {
     const set = new Set<string>();
     entries.forEach((e) => { set.add(e.white); set.add(e.black); });
-    return Array.from(set).sort();
-  }, [entries]);
+    return Array.from(set).sort((a, b) => localizePlayer(a, language).localeCompare(localizePlayer(b, language), language));
+  }, [entries, language]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     const list = entries.filter((e) => {
       if (tab === 'curated' && !e.curated) return false;
       if (tab === 'uploaded' && !e.userUploaded) return false;
@@ -55,7 +61,7 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
       if (opening && e.opening !== opening) return false;
       if (player && e.white !== player && e.black !== player) return false;
       if (q) {
-        const hay = `${e.white} ${e.black} ${e.tournament} ${e.opening} ${e.titleRu ?? ''} ${e.titleEn ?? ''} ${e.eco ?? ''} ${e.year}`.toLowerCase();
+        const hay = `${e.white} ${e.black} ${e.tournament} ${e.opening} ${localizePlayer(e.white, language)} ${localizePlayer(e.black, language)} ${localizeTournament(e.tournament, language)} ${localizeOpening(e.opening, language)} ${e.titleRu ?? ''} ${e.titleEn ?? ''} ${e.eco ?? ''} ${e.year}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -64,14 +70,14 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
       if (sort === 'year-desc') return b.year - a.year;
       if (sort === 'year-asc') return a.year - b.year;
       if (sort === 'ply-desc') return b.plyCount - a.plyCount;
-      if (sort === 'opening') return a.opening.localeCompare(b.opening) || b.year - a.year;
+      if (sort === 'opening') return localizeOpening(a.opening, language).localeCompare(localizeOpening(b.opening, language), language) || b.year - a.year;
       if (a.curated !== b.curated) return a.curated ? -1 : 1;
       return b.year - a.year;
     });
     return list;
-  }, [entries, query, year, result, opening, player, tab, sort, savedIds]);
+  }, [entries, deferredQuery, year, result, opening, player, tab, sort, savedIds, language]);
 
-  useEffect(() => { setVisible(PAGE_SIZE); scrollRef.current?.scrollTo({ top: 0 }); }, [query, year, result, opening, player, tab, sort]);
+  useEffect(() => { setVisible(PAGE_SIZE); scrollRef.current?.scrollTo({ top: 0 }); }, [deferredQuery, year, result, opening, player, tab, sort]);
 
   // Infinite scroll
   useEffect(() => {
@@ -85,6 +91,7 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
     return () => observer.disconnect();
   }, [visible, filtered.length]);
 
+  const handleSelect = useCallback((id: string) => { onSelect(id); onClose(); }, [onSelect, onClose]);
   const reset = () => {
     setQuery(''); setYear(''); setResult(''); setOpening(''); setPlayer('');
     setTab('all'); setSort('curated');
@@ -176,11 +183,11 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
             </select>
             <select className="input-field" value={opening} onChange={(e) => setOpening(e.target.value)}>
               <option value="">{t('allOpenings')}</option>
-              {openings.map((o) => <option key={o} value={o}>{o}</option>)}
+              {openings.map((o) => <option key={o} value={o}>{localizeOpening(o, language)}</option>)}
             </select>
             <select className="input-field" value={player} onChange={(e) => setPlayer(e.target.value)}>
               <option value="">{t('allPlayers')}</option>
-              {players.map((p) => <option key={p} value={p}>{p}</option>)}
+              {players.map((p) => <option key={p} value={p}>{localizePlayer(p, language)}</option>)}
             </select>
             <select className="input-field" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
               <option value="curated">{t('sortCurated')}</option>
@@ -221,7 +228,7 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
                   entry={entry}
                   index={i}
                   active={entry.id === selectedId}
-                  onSelect={(id) => { onSelect(id); onClose(); }}
+                  onSelect={handleSelect}
                 />
               ))}
               <div ref={sentinelRef} className="text-center py-3">

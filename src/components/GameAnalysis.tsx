@@ -14,6 +14,7 @@ import { QualityTable } from './QualityTable';
 import { analyzeGame, accuracyFromEvaluations } from '@/utils/chess';
 import { heuristicEvaluate, materialBalance, scoreToWhitePerspective } from '@/utils/chessEngine';
 import { gameToPgn } from '@/utils/pgnParser';
+import { localizeOpening, localizePlayer, localizeTournament } from '@/i18n/localize';
 import { stockfish } from '@/utils/stockfish';
 
 interface GameAnalysisProps {
@@ -53,20 +54,24 @@ function PlayerBar({
         style={{
           background: color === 'w' ? '#ebecd0' : '#2c2c30',
           color: color === 'w' ? '#232523' : '#f0f0ee',
-          border: '1px solid var(--border-strong)',
+          border: active ? '1.5px solid var(--accent)' : '1px solid var(--border-strong)',
         }}
       >
         {name.slice(0, 1).toUpperCase()}
       </span>
       <span className="font-semibold text-[13px] truncate">{name}</span>
+      {active && <span className="turn-dot shrink-0" aria-hidden="true" />}
       <span className="ml-auto flex items-center gap-2 min-w-0">
         <CapturedPieces fen={fen} color={color} materialDiff={materialDiff} />
         {ready && accuracy !== undefined && (
           <span className="flex items-center gap-1.5 shrink-0">
-            <span className="w-10 h-1 rounded-full overflow-hidden hidden sm:block" style={{ background: 'var(--surface-3)' }}>
-              <span className="block h-full rounded-full" style={{ width: `${accuracy}%`, background: 'var(--accent)' }} />
+            <span className="w-12 h-1.5 rounded-full overflow-hidden hidden sm:block" style={{ background: 'var(--surface-3)' }}>
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${accuracy}%`, background: 'var(--accent)', transition: 'width 0.25s ease' }}
+              />
             </span>
-            <span className="mono text-[11px] font-bold" style={{ color: 'var(--muted)' }}>
+            <span className="mono text-[11px] font-bold" style={{ color: 'var(--text)' }}>
               {accuracy.toFixed(1)}%
             </span>
           </span>
@@ -92,6 +97,8 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const [runTrigger, setRunTrigger] = useState(0);
   const runRef = useRef(0);
   const cancelledRef = useRef(false);
+  const prevPlyRef = useRef(currentPly);
+  const moveDirection: 1 | -1 = currentPly >= prevPlyRef.current ? 1 : -1;
 
   useEffect(() => {
     cancelledRef.current = true;
@@ -106,21 +113,24 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     const myRun = ++runRef.current;
     cancelledRef.current = false;
     const active = () => !cancelledRef.current && runRef.current === myRun;
+    let engineActive = false;
     setAnalyzing(true);
     const runHeuristic = () => analyzeGame(game, {
-      timeMs: 50,
-      isCancelled: () => !active(),
+      isCancelled: () => !active() || engineActive,
       onUpdate: (list, p) => {
-        if (!active()) return;
+        if (!active() || engineActive) return;
         setEvaluations(list);
         setProgress(p);
       },
-    }).then(() => { if (active()) setAnalyzing(false); });
+    }).then(() => { if (active() && !engineActive) setAnalyzing(false); });
+    // Instant preliminary evaluation while Stockfish WASM initializes.
+    void runHeuristic();
     stockfish.init().then(() => {
       if (!active()) return;
+      engineActive = true;
       setEngineReady(true);
+      setAnalyzing(true);
       return analyzeGame(game, {
-        timeMs: 110,
         isCancelled: () => !active(),
         onUpdate: (list, p) => {
           if (!active()) return;
@@ -139,31 +149,38 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     return () => { cancelledRef.current = true; stockfish.cancel(); };
   }, [game, runTrigger]);
 
-  const { fen, history, lastMove } = useMemo(() => {
-    if (!game) return { fen: '', history: [] as { from: string; to: string; san: string }[], lastMove: null };
+  // Precompute all positions once per game; navigating plies is then O(1).
+  const positions = useMemo(() => {
     const chess = new Chess();
+    const fens = [chess.fen()];
     const hist: { from: string; to: string; san: string }[] = [];
-    for (const san of game.moves) {
-      try {
-        const move = chess.move(san);
-        hist.push({ from: move.from, to: move.to, san: move.san });
-      } catch { break; }
+    if (game) {
+      for (const san of game.moves) {
+        try {
+          const move = chess.move(san);
+          hist.push({ from: move.from, to: move.to, san: move.san });
+          fens.push(chess.fen());
+        } catch { break; }
+      }
     }
-    const ply = Math.min(currentPly, hist.length);
-    const replay = new Chess();
-    for (let i = 0; i < ply; i++) replay.move(hist[i].san);
-    return {
-      fen: replay.fen(),
-      history: hist,
-      lastMove: ply > 0 ? { from: hist[ply - 1].from, to: hist[ply - 1].to } : null,
-    };
-  }, [game, currentPly]);
+    return { fens, history: hist };
+  }, [game]);
+  const history = positions.history;
+  const ply = Math.min(currentPly, history.length);
+  const fen = positions.fens[ply];
+  const lastMove = ply > 0 ? { from: history[ply - 1].from, to: history[ply - 1].to } : null;
+
+  useEffect(() => { prevPlyRef.current = currentPly; }, [currentPly]);
 
   const totalMoves = history.length;
   const goToPly = useCallback((ply: number) => {
     setPreviewIndex(null);
     setCurrentPly(Math.max(0, Math.min(totalMoves, ply)));
   }, [totalMoves]);
+  const selectPly = useCallback((ply: number) => {
+    setAutoplay(false);
+    goToPly(ply);
+  }, [goToPly]);
 
   const currentEval = currentPly > 0 ? evaluations[currentPly - 1] : undefined;
   const previewLine = useMemo(() => {
@@ -209,6 +226,8 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      // While a modal is open, let the modal own keyboard shortcuts.
+      if (document.body.dataset.modalOpen === '1') return;
       if (previewIndex !== null) {
         if (event.key === 'ArrowRight') { event.preventDefault(); setPreviewIndex((i) => i === null ? null : Math.min(previewLine.length - 1, i + 1)); return; }
         if (event.key === 'ArrowLeft') { event.preventDefault(); setPreviewIndex((i) => i === null ? null : Math.max(0, i - 1)); return; }
@@ -272,12 +291,33 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   }
 
   const title = language === 'ru' ? game.titleRu : game.titleEn;
+  const whiteName = localizePlayer(game.white, language);
+  const blackName = localizePlayer(game.black, language);
+  const openingName = localizeOpening(game.opening, language);
+  const tournamentName = localizeTournament(game.tournament, language);
   const copyPgn = async () => {
+    const text = gameToPgn(game);
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(gameToPgn(game));
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch { /* clipboard API blocked in file:// — try legacy copy */ }
+    if (!ok) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      area.remove();
+    }
+    if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch { /* clipboard blocked in file:// */ }
+    }
   };
   const saved = isSaved(game.id);
   const topColor: 'w' | 'b' = orientation === 'w' ? 'b' : 'w';
@@ -286,7 +326,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const displayLastMove = previewStep ? { from: previewStep.from, to: previewStep.to } : lastMove;
   const displayScore = previewStep && currentEval ? currentEval.scoreBefore : score;
   const displayMaterialDiff = previewStep
-    ? materialBalance(new Chess(displayFen)).white - materialBalance(new Chess(displayFen)).black
+    ? (() => { const bal = materialBalance(new Chess(displayFen)); return bal.white - bal.black; })()
     : materialDiff;
   const turn: 'w' | 'b' = displayFen.split(' ')[1] === 'b' ? 'b' : 'w';
 
@@ -300,10 +340,10 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
           >
             {game.result}
           </span>
-          <span className="font-bold text-[15px] truncate">{game.white} <span style={{ color: 'var(--muted)' }}>–</span> {game.black}</span>
+          <span className="font-bold text-[15px] truncate">{whiteName} <span style={{ color: 'var(--muted)' }}>–</span> {blackName}</span>
         </div>
         <span className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>
-          {game.opening}{game.eco ? ` · ${game.eco}` : ''} · {game.year} · {game.tournament}
+          {openingName}{game.eco ? ` · ${game.eco}` : ''} · {game.year} · {tournamentName}
         </span>
         {title && (
           <span className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>· {title}</span>
@@ -349,7 +389,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
             </div>
           )}
           <PlayerBar
-            name={topColor === 'w' ? game.white : game.black}
+            name={topColor === 'w' ? whiteName : blackName}
             color={topColor}
             fen={displayFen}
             materialDiff={topColor === 'w' ? Math.max(0, displayMaterialDiff) : Math.max(0, -displayMaterialDiff)}
@@ -364,12 +404,13 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
               orientation={orientation}
               lastMove={displayLastMove}
               bestMove={bestMoveArrow}
+              moveDirection={moveDirection}
               className="flex-1 min-w-0"
             />
           </div>
           <div style={{ borderRadius: '0 0 10px 10px', overflow: 'hidden' }}>
             <PlayerBar
-              name={bottomColor === 'w' ? game.white : game.black}
+              name={bottomColor === 'w' ? whiteName : blackName}
               color={bottomColor}
               fen={displayFen}
               materialDiff={bottomColor === 'w' ? Math.max(0, displayMaterialDiff) : Math.max(0, -displayMaterialDiff)}
@@ -420,7 +461,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
             evaluations={evaluations}
             totalMoves={totalMoves}
             currentPly={currentPly}
-            onSelectPly={(ply) => { setAutoplay(false); goToPly(ply); }}
+            onSelectPly={selectPly}
           />
           <MoveInspector
             current={currentEval}
@@ -439,7 +480,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
             moves={history.map((h) => h.san)}
             evaluations={evaluations}
             currentPly={currentPly}
-            onSelectPly={(ply) => { setAutoplay(false); goToPly(ply); }}
+            onSelectPly={selectPly}
           />
           <QualityTable evaluations={evaluations} />
         </div>

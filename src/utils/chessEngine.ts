@@ -89,6 +89,7 @@ export function scoreToText(score: EngineScore, _language: 'ru' | 'en'): string 
     return `${sign}M${Math.abs(score.mate)}`;
   }
   const pawns = score.cp / 100;
+  if (Math.abs(pawns) < 0.05) return '0.0';
   return `${pawns > 0 ? '+' : ''}${pawns.toFixed(1)}`;
 }
 

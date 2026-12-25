@@ -14,7 +14,7 @@ interface AnalysisJob {
 }
 
 const cache = new Map<string, EngineEvaluation>();
-const MAX_CACHE = 600;
+const MAX_CACHE = 2500;
 
 function scoreFromInfo(scoreCp: number, mate: number | undefined, turn: 'w' | 'b'): EngineScore {
   const sign = turn === 'w' ? 1 : -1;
@@ -113,11 +113,14 @@ class StockfishEngine {
         nodes: info.nodes, source: 'stockfish', ...info.score,
       }
       : { ...fallbackEval(job.fen), bestMove };
-    if (cache.size >= MAX_CACHE) {
-      const firstKey = cache.keys().next().value;
-      if (firstKey) cache.delete(firstKey);
+    // Never cache interrupted/empty evaluations: they would poison later analyses.
+    if (info) {
+      if (cache.size >= MAX_CACHE) {
+        const firstKey = cache.keys().next().value;
+        if (firstKey) cache.delete(firstKey);
+      }
+      cache.set(job.key, evaluation);
     }
-    cache.set(job.key, evaluation);
     job.resolve(evaluation);
     this.pump();
   }
@@ -137,8 +140,10 @@ class StockfishEngine {
       }, 300);
     }, Math.max(job.timeMs + 2500, 3500));
     this.send(`position fen ${job.fen}`);
+    // timeMs === 0 means fixed-depth search (deterministic, no wall-clock jitter);
+    // a watchdog timer still guards against an unresponsive engine.
     this.send(
-      `go movetime ${job.timeMs} depth ${job.depth}${job.searchMoves ? ` searchmoves ${job.searchMoves}` : ''}`,
+      `go ${job.timeMs > 0 ? `movetime ${job.timeMs} ` : ''}depth ${job.depth}${job.searchMoves ? ` searchmoves ${job.searchMoves}` : ''}`,
     );
   }
 

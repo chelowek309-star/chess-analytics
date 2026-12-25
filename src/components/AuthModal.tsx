@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -11,6 +11,11 @@ export function AuthModal({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.body.dataset.modalOpen = '1';
+    return () => { delete document.body.dataset.modalOpen; };
+  }, []);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

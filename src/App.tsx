@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ChessGame } from '@/types';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -16,6 +16,14 @@ function Workspace() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogTab, setCatalogTab] = useState<'all' | 'saved'>('all');
   const [uploadOpen, setUploadOpen] = useState(false);
+
+  useEffect(() => {
+    if (catalogOpen || uploadOpen) document.body.dataset.modalOpen = '1';
+    else delete document.body.dataset.modalOpen;
+    return () => { delete document.body.dataset.modalOpen; };
+  }, [catalogOpen, uploadOpen]);
+
+  const savedIds = useMemo(() => new Set(savedGames.map((g) => g.id)), [savedGames]);
 
   const entries = useMemo(() => {
     const customMap = new Map([...savedGames, ...sessionGames].map((g) => [g.id, toCatalogEntry(g)]));
@@ -57,7 +65,7 @@ function Workspace() {
         <CatalogModal
           entries={entries}
           initialTab={catalogTab}
-          savedIds={new Set(savedGames.map((g) => g.id))}
+          savedIds={savedIds}
           selectedId={selectedId}
           onClose={() => setCatalogOpen(false)}
           onSelect={(id) => setSelectedId(id)}

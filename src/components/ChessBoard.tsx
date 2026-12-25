@@ -8,12 +8,21 @@ interface ChessBoardProps {
   orientation?: 'w' | 'b';
   lastMove?: { from: string; to: string } | null;
   bestMove?: { from: string; to: string } | null;
+  moveDirection?: 1 | -1;
   className?: string;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 type Piece = { type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'; color: 'w' | 'b' };
+
+interface Glide {
+  id: number;
+  duration: number;
+  movers: Record<string, { dx: number; dy: number }>;
+  capture?: { square: string; piece: Piece };
+  flash?: string;
+}
 
 function parsePlacement(fen: string): Record<string, Piece> {
   const board: Record<string, Piece> = {};
@@ -35,6 +44,7 @@ function parsePlacement(fen: string): Record<string, Piece> {
   return board;
 }
 
+/** Displacement (in square widths/heights) to start a glide at `from` and land on `to`. */
 function squareOffset(from: string, to: string, flipped: boolean): { dx: number; dy: number } {
   const fx = FILES.indexOf(from[0]);
   const fy = Number(from[1]) - 1;
@@ -45,6 +55,10 @@ function squareOffset(from: string, to: string, flipped: boolean): { dx: number;
   const ex = flipped ? 7 - fx : fx;
   const ey = flipped ? fy : 7 - fy;
   return { dx: (sx - ex) * 100, dy: (sy - ey) * 100 };
+}
+
+function stepDistance(from: string, to: string): number {
+  return Math.max(Math.abs(FILES.indexOf(from[0]) - FILES.indexOf(to[0])), Math.abs(Number(from[1]) - Number(to[1])));
 }
 
 function centerOf(square: string, flipped: boolean): { x: number; y: number } | null {
@@ -58,32 +72,111 @@ function centerOf(square: string, flipped: boolean): { x: number; y: number } | 
   };
 }
 
-export function ChessBoard({ fen, orientation = 'w', lastMove, bestMove, className = '' }: ChessBoardProps) {
+export function ChessBoard({
+  fen,
+  orientation = 'w',
+  lastMove,
+  bestMove,
+  moveDirection = 1,
+  className = '',
+}: ChessBoardProps) {
   const placement = useMemo(() => parsePlacement(fen), [fen]);
-  const [anim, setAnim] = useState<{ square: string; dx: number; dy: number } | null>(null);
+  const [glide, setGlide] = useState<Glide | null>(null);
   const prevFen = useRef<string | null>(null);
+  const glideId = useRef(0);
+  // Read the latest props at the moment FEN changes, without re-triggering the effect
+  // on board flip or last-move highlight updates.
+  const lastMoveRef = useRef(lastMove);
+  const orientationRef = useRef(orientation);
+  const directionRef = useRef(moveDirection);
+  lastMoveRef.current = lastMove;
+  orientationRef.current = orientation;
+  directionRef.current = moveDirection;
 
   useEffect(() => {
     const prev = prevFen.current;
     prevFen.current = fen;
-    if (!prev || prev === fen) return;
+    if (!prev || prev === fen) { setGlide(null); return; }
+
     const before = parsePlacement(prev);
-    const moved = Object.keys(placement).find(
-      (sq) => placement[sq].color === before[sq]?.color && placement[sq].type === before[sq]?.type
-        && (before[sq] === undefined || lastMove?.from === sq || !before[sq]),
-    );
-    if (lastMove && placement[lastMove.to]) {
-      const offset = squareOffset(lastMove.from, lastMove.to, orientation === 'b');
-      setAnim({ square: lastMove.to, dx: offset.dx, dy: offset.dy });
-      const timer = window.setTimeout(() => setAnim(null), 200);
-      return () => window.clearTimeout(timer);
+    const after = placement;
+    const lm = lastMoveRef.current;
+    const flipped = orientationRef.current === 'b';
+    const dir = directionRef.current;
+    const movers: Record<string, { dx: number; dy: number }> = {};
+    let capture: Glide['capture'];
+    let distance = 1;
+    let flash: string | undefined;
+
+    if (lm && lm.from.length === 2 && lm.to.length === 2) {
+      const fromSq = dir === 1 ? lm.from : lm.to;
+      const toSq = dir === 1 ? lm.to : lm.from;
+      const moverPiece = after[toSq];
+      if (moverPiece) {
+        movers[toSq] = squareOffset(fromSq, toSq, flipped);
+        distance = stepDistance(fromSq, toSq);
+        flash = toSq;
+      }
+      // Castling: the rook slides simultaneously.
+      if (moverPiece?.type === 'k' && Math.abs(FILES.indexOf(lm.from[0]) - FILES.indexOf(lm.to[0])) === 2) {
+        const rank = lm.from[1];
+        const kingside = FILES.indexOf(lm.to[0]) > FILES.indexOf(lm.from[0]);
+        const rookFrom = `${kingside ? 'h' : 'a'}${rank}`;
+        const rookTo = `${kingside ? 'f' : 'd'}${rank}`;
+        if (dir === 1 && before[rookFrom]?.type === 'r' && after[rookTo]?.type === 'r') {
+          movers[rookTo] = squareOffset(rookFrom, rookTo, flipped);
+          distance = Math.max(distance, stepDistance(rookFrom, rookTo));
+        } else if (dir === -1 && before[rookTo]?.type === 'r' && after[rookFrom]?.type === 'r') {
+          movers[rookFrom] = squareOffset(rookTo, rookFrom, flipped);
+          distance = Math.max(distance, stepDistance(rookTo, rookFrom));
+        }
+      }
+      // Captured piece (including en passant) fades out on its square.
+      if (dir === 1) {
+        let capSq: string | undefined;
+        if (before[lm.to] && before[lm.to].color !== after[lm.to]?.color) capSq = lm.to;
+        else if (lm.from[0] !== lm.to[0] && lm.from[1] !== lm.to[1]) {
+          // En passant: diagonal pawn move removes the enemy pawn beside the origin square.
+          const epSq = `${lm.to[0]}${lm.from[1]}`;
+          if (before[epSq]?.type === 'p' && before[epSq].color !== after[lm.to]?.color && !after[epSq]) {
+            capSq = epSq;
+          }
+        }
+        if (capSq && before[capSq]) capture = { square: capSq, piece: before[capSq] };
+      }
     }
-    if (moved) {
-      setAnim({ square: moved, dx: 0, dy: 0 });
-      const timer = window.setTimeout(() => setAnim(null), 200);
-      return () => window.clearTimeout(timer);
+
+    // Fallback when no lastMove is supplied: infer the moved piece from the diff.
+    if (Object.keys(movers).length === 0) {
+      const removed: string[] = [];
+      const added: string[] = [];
+      for (const sq of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        const b = before[sq];
+        const a = after[sq];
+        if (b && (!a || a.color !== b.color || a.type !== b.type)) removed.push(sq);
+        if (a && (!b || a.color !== b.color || a.type !== b.type)) added.push(sq);
+      }
+      outer: for (const to of added) {
+        for (const from of removed) {
+          if (before[from] && after[to] && before[from].color === after[to].color && stepDistance(from, to) > 0) {
+            movers[to] = squareOffset(from, to, flipped);
+            distance = stepDistance(from, to);
+            flash = to;
+            break outer;
+          }
+        }
+      }
     }
-  }, [fen, lastMove, orientation, placement]);
+
+    if (Object.keys(movers).length === 0) { setGlide(null); return; }
+    const id = ++glideId.current;
+    const duration = Math.min(310, 175 + Math.max(0, distance - 1) * 24);
+    setGlide({ id, duration, movers, capture, flash });
+    const timer = window.setTimeout(() => {
+      setGlide((g) => (g?.id === id ? null : g));
+    }, duration + 40);
+    return () => window.clearTimeout(timer);
+  }, [fen, placement]);
 
   const checkSquare = useMemo(() => {
     try {
@@ -133,19 +226,25 @@ export function ChessBoard({ fen, orientation = 'w', lastMove, bestMove, classNa
       const isBestTarget = bestMove && square === bestMove.to;
       const isBestSource = bestMove && square === bestMove.from;
       const isCheck = square === checkSquare;
-      const animation = anim?.square === square ? anim : null;
       const coordColor = isLight ? '#5d7842' : '#ebecd0';
+      const mover = glide?.movers[square];
+      const captured = glide?.capture?.square === square ? glide.capture.piece : null;
       squares.push(
         <div
           key={square}
           className="square-highlight flex items-center justify-center"
-          style={{
-            backgroundColor: isLight ? 'var(--board-light)' : 'var(--board-dark)',
-          }}
+          style={{ backgroundColor: isLight ? 'var(--board-light)' : 'var(--board-dark)' }}
           data-square={square}
         >
           {isLast && (
             <div className="absolute inset-0 pointer-events-none" style={{ background: 'var(--last-move)' }} />
+          )}
+          {glide?.flash === square && (
+            <div
+              key={`flash-${glide.id}`}
+              className="absolute inset-0 pointer-events-none square-land"
+              style={{ boxShadow: 'inset 0 0 0 3px rgba(246, 246, 105, 0.65)' }}
+            />
           )}
           {isBestSource && !isLast && (
             <div className="absolute inset-0 pointer-events-none" style={{ background: 'var(--best-from)' }} />
@@ -171,13 +270,30 @@ export function ChessBoard({ fen, orientation = 'w', lastMove, bestMove, classNa
           {visualRow === 7 && (
             <span className="board-coord right-[3px] bottom-[2px]" style={{ color: coordColor }}>{file}</span>
           )}
+          {captured && (
+            <div
+              key={`cap-${glide?.id}`}
+              className="piece-cell flex items-center justify-center pointer-events-none"
+              style={{ animation: `piece-capture ${Math.min(210, glide?.duration ?? 180)}ms ease-in forwards` }}
+            >
+              <div className="w-[92%] h-[92%] piece-shadow">
+                <ChessPiece type={captured.type} color={captured.color} />
+              </div>
+            </div>
+          )}
           {piece && (
             <div
-              key={`${square}-${piece.color}${piece.type}`}
-              className={animation ? 'piece-animate relative w-[92%] h-[92%]' : 'relative w-[92%] h-[92%]'}
-              style={animation ? { ['--dx' as string]: `${animation.dx}%`, ['--dy' as string]: `${animation.dy}%` } : undefined}
+              key={`${square}-${piece.color}${piece.type}-${glide?.id ?? 0}`}
+              className="piece-cell flex items-center justify-center"
+              style={mover ? {
+                animation: `piece-glide ${glide?.duration ?? 200}ms cubic-bezier(0.22, 0.85, 0.28, 1)`,
+                ['--dx' as string]: `${mover.dx}%`,
+                ['--dy' as string]: `${mover.dy}%`,
+              } : undefined}
             >
-              <ChessPiece type={piece.type} color={piece.color} />
+              <div className="w-[92%] h-[92%] piece-shadow">
+                <ChessPiece type={piece.type} color={piece.color} />
+              </div>
             </div>
           )}
         </div>,

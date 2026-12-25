@@ -1,5 +1,7 @@
+import { memo } from 'react';
 import type { CatalogEntry } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { localizeOpening, localizePlayer, localizeTournament } from '@/i18n/localize';
 
 interface GameCardProps {
   entry: CatalogEntry;
@@ -8,9 +10,13 @@ interface GameCardProps {
   onSelect: (id: string) => void;
 }
 
-export function GameCard({ entry, index, active, onSelect }: GameCardProps) {
+function GameCardImpl({ entry, index, active, onSelect }: GameCardProps) {
   const { language, t } = useLanguage();
   const title = language === 'ru' ? entry.titleRu : entry.titleEn;
+  const white = localizePlayer(entry.white, language);
+  const black = localizePlayer(entry.black, language);
+  const opening = localizeOpening(entry.opening, language);
+  const tournament = localizeTournament(entry.tournament, language);
   return (
     <button
       type="button"
@@ -35,7 +41,7 @@ export function GameCard({ entry, index, active, onSelect }: GameCardProps) {
       </span>
       <span className="min-w-0">
         <span className="block text-[13px] font-semibold truncate">
-          {entry.white} <span style={{ color: 'var(--muted)' }}>–</span> {entry.black}
+          {white} <span style={{ color: 'var(--muted)' }}>–</span> {black}
           {active && (
             <span className="ml-2 text-[10px] font-bold pill px-1.5 py-0.5" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
               {language === 'ru' ? 'открыта' : 'open'}
@@ -43,15 +49,22 @@ export function GameCard({ entry, index, active, onSelect }: GameCardProps) {
           )}
         </span>
         <span className="block text-[11px] truncate" style={{ color: 'var(--muted)' }}>
-          {title ? `${title} · ` : ''}{entry.tournament} · {entry.year}
+          {title ? `${title} · ` : ''}{tournament} · {entry.year}
           {entry.curated ? ` · ${t('classical')}` : ''}
           {entry.userUploaded ? ` · ${t('uploaded')}` : ''}
         </span>
       </span>
       <span className="hidden sm:block min-w-0">
-        <span className="block text-[11px] font-medium truncate">{entry.opening}</span>
-        <span className="block mono text-[10px]" style={{ color: 'var(--muted)' }}>
-          {entry.eco ?? ''} · {entry.year}
+        <span className="flex items-center gap-1.5 min-w-0">
+          {entry.eco && (
+            <span className="mono text-[10px] font-bold px-1 py-0.5 rounded shrink-0" style={{ background: 'var(--surface-3)', color: 'var(--muted)' }}>
+              {entry.eco}
+            </span>
+          )}
+          <span className="text-[11px] font-medium truncate">{opening}</span>
+        </span>
+        <span className="block mono text-[10px] truncate" style={{ color: 'var(--muted)' }}>
+          {tournament} · {entry.year}
         </span>
       </span>
       <span className="mono text-[11px] text-right" style={{ color: 'var(--muted)' }}>{entry.plyCount}</span>
@@ -59,3 +72,5 @@ export function GameCard({ entry, index, active, onSelect }: GameCardProps) {
     </button>
   );
 }
+
+export const GameCard = memo(GameCardImpl);
