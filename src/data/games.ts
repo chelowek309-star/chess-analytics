@@ -3,6 +3,7 @@ import type { CatalogEntry, ChessGame, GameResult } from '@/types';
 import { CURATED_SEEDS, type CuratedGameSeed } from './curatedGames';
 import { REAL_GAME_SEEDS } from './realGames';
 import { HISTORICAL_GAME_SEEDS } from './historicalGames';
+import { ARCHIVE_GAME_SEEDS } from './archiveGames';
 import { detectOpening } from '@/utils/chessEngine';
 
 export interface OpeningLine {
@@ -89,7 +90,7 @@ interface GeneratedDescriptor {
   plyCount: number;
 }
 
-const GENERATED_COUNT = 2269;
+const GENERATED_COUNT = 2089;
 const DESCRIPTORS: GeneratedDescriptor[] = Array.from({ length: GENERATED_COUNT }, (_, i) => {
   const rand = mulberry32(hashString(`chess-analytics-${i + 1}`));
   const whiteIdx = Math.floor(rand() * GMS.length);
@@ -164,18 +165,21 @@ function materializeGenerated(desc: GeneratedDescriptor): ChessGame {
   };
 }
 
-const ALL_REAL_SEEDS: CuratedGameSeed[] = [...CURATED_SEEDS, ...REAL_GAME_SEEDS, ...HISTORICAL_GAME_SEEDS];
+const ALL_REAL_SEEDS: CuratedGameSeed[] = [...CURATED_SEEDS, ...REAL_GAME_SEEDS, ...HISTORICAL_GAME_SEEDS, ...ARCHIVE_GAME_SEEDS];
+const cleanText = (value: string) => value.trim().replace(/\s+/g, ' ');
+const cleanTournament = (value: string) => cleanText(value.replace(/\\+/g, '\\'));
+
 const CURATED_GAMES: ChessGame[] = ALL_REAL_SEEDS.map((seed) => {
   const opening = detectOpening(seed.moves);
   return {
     id: seed.id,
     titleRu: seed.titleRu,
     titleEn: seed.titleEn,
-    white: seed.white,
-    black: seed.black,
+    white: cleanText(seed.white),
+    black: cleanText(seed.black),
     result: seed.result as GameResult,
     year: seed.year,
-    tournament: seed.tournament + (seed.round && seed.round !== '?' ? ` · ${seed.round}` : ''),
+    tournament: cleanTournament(seed.tournament) + (seed.round && seed.round !== '?' ? ` · ${seed.round}` : ''),
     opening: opening.name,
     eco: seed.eco || opening.eco,
     moves: seed.moves,
