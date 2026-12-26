@@ -100,7 +100,7 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
 
   const tabs: { id: TabKey; label: string; count?: number }[] = [
     { id: 'all', label: t('allGames'), count: entries.length },
-    { id: 'curated', label: t('classical'), count: entries.filter((e) => e.curated).length },
+    { id: 'curated', label: `${t('classical')} · ${entries.filter((e) => e.curated).length}+` },
     { id: 'uploaded', label: t('uploaded'), count: entries.filter((e) => e.userUploaded).length },
     { id: 'saved', label: t('savedGames'), count: entries.filter((e) => e.userUploaded && savedIds?.has(e.id)).length },
   ];

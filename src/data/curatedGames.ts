@@ -1,7 +1,7 @@
 // Authentic annotated classic games (source: chess_db famous_games.pgn)
 export interface CuratedGameSeed {
   id: string; titleRu?: string; titleEn?: string; white: string; black: string;
-  result: string; year: number; tournament: string; round: string;
+  result: string; year: number; tournament: string; round: string; eco?: string;
   moves: string[]; comments: Record<number, string>;
 }
 

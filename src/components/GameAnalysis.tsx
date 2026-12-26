@@ -93,6 +93,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const [engineReady, setEngineReady] = useState(false);
   const [engineError, setEngineError] = useState<string | undefined>();
   const [copied, setCopied] = useState(false);
+  const [showBestArrow, setShowBestArrow] = useState(true);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [runTrigger, setRunTrigger] = useState(0);
   const runRef = useRef(0);
@@ -254,6 +255,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
 
   const previewStep = previewIndex !== null ? previewLine[Math.min(previewIndex, previewLine.length - 1)] : null;
   const bestMoveArrow = useMemo(() => {
+    if (!showBestArrow) return null;
     if (previewStep) {
       const next = previewIndex !== null && previewIndex + 1 < previewLine.length ? previewLine[previewIndex + 1] : null;
       return next ? { from: next.from, to: next.to } : null;
@@ -263,7 +265,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       from: currentEval.bestMove.slice(0, 2),
       to: currentEval.bestMove.slice(2, 4),
     };
-  }, [currentEval, previewStep, previewIndex, previewLine]);
+  }, [showBestArrow, currentEval, previewStep, previewIndex, previewLine]);
 
   const materialDiff = useMemo(() => {
     if (!fen) return 0;
@@ -295,8 +297,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const blackName = localizePlayer(game.black, language);
   const openingName = localizeOpening(game.opening, language);
   const tournamentName = localizeTournament(game.tournament, language);
-  const copyPgn = async () => {
-    const text = gameToPgn(game);
+  const copyText = async (text: string, onDone: () => void) => {
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
@@ -315,10 +316,12 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       area.remove();
     }
     if (ok) {
-      setCopied(true);
+      onDone();
       window.setTimeout(() => setCopied(false), 1800);
     }
   };
+  const copyPgn = () => copyText(gameToPgn(game), () => setCopied(true));
+  const copyFen = () => copyText(displayFen, () => setCopied(true));
   const saved = isSaved(game.id);
   const topColor: 'w' | 'b' = orientation === 'w' ? 'b' : 'w';
   const bottomColor: 'w' | 'b' = orientation === 'w' ? 'w' : 'b';
@@ -336,7 +339,10 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="mono text-[12px] font-bold px-2.5 py-0.5 pill"
-            style={{ background: 'var(--surface-3)', color: 'var(--text)' }}
+            style={{
+              background: game.result === '1/2-1/2' ? 'var(--surface-3)' : 'var(--accent-soft)',
+              color: game.result === '1/2-1/2' ? 'var(--muted)' : 'var(--accent)',
+            }}
           >
             {game.result}
           </span>
@@ -353,6 +359,13 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
             <button type="button" className="btn ghost sm" onClick={() => saveGame(game)}>{t('saveToAccount')}</button>
           )}
           {saved && <span className="btn sm active !cursor-default">{t('savedGames')}</span>}
+          <button
+            type="button"
+            className={`btn ghost sm${showBestArrow ? ' active' : ''}`}
+            onClick={() => setShowBestArrow((v) => !v)}
+            title={t('showBestArrow')}
+          >{t('showBestArrow')}</button>
+          <button type="button" className="btn ghost sm" onClick={copyFen}>{t('exportFen')}</button>
           <button type="button" className="btn ghost sm" onClick={copyPgn}>{copied ? t('copied') : t('exportPgn')}</button>
         </div>
       </div>

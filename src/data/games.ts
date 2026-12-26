@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import type { CatalogEntry, ChessGame, GameResult } from '@/types';
 import { CURATED_SEEDS, type CuratedGameSeed } from './curatedGames';
 import { REAL_GAME_SEEDS } from './realGames';
+import { HISTORICAL_GAME_SEEDS } from './historicalGames';
 import { detectOpening } from '@/utils/chessEngine';
 
 export interface OpeningLine {
@@ -88,7 +89,7 @@ interface GeneratedDescriptor {
   plyCount: number;
 }
 
-const GENERATED_COUNT = 2505;
+const GENERATED_COUNT = 2269;
 const DESCRIPTORS: GeneratedDescriptor[] = Array.from({ length: GENERATED_COUNT }, (_, i) => {
   const rand = mulberry32(hashString(`chess-analytics-${i + 1}`));
   const whiteIdx = Math.floor(rand() * GMS.length);
@@ -163,7 +164,7 @@ function materializeGenerated(desc: GeneratedDescriptor): ChessGame {
   };
 }
 
-const ALL_REAL_SEEDS: CuratedGameSeed[] = [...CURATED_SEEDS, ...REAL_GAME_SEEDS];
+const ALL_REAL_SEEDS: CuratedGameSeed[] = [...CURATED_SEEDS, ...REAL_GAME_SEEDS, ...HISTORICAL_GAME_SEEDS];
 const CURATED_GAMES: ChessGame[] = ALL_REAL_SEEDS.map((seed) => {
   const opening = detectOpening(seed.moves);
   return {
@@ -176,7 +177,7 @@ const CURATED_GAMES: ChessGame[] = ALL_REAL_SEEDS.map((seed) => {
     year: seed.year,
     tournament: seed.tournament + (seed.round && seed.round !== '?' ? ` · ${seed.round}` : ''),
     opening: opening.name,
-    eco: opening.eco,
+    eco: seed.eco || opening.eco,
     moves: seed.moves,
     comments: seed.comments,
     curated: true,

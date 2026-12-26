@@ -3,7 +3,7 @@
 Веб-приложение для анализа шахматных партий великих гроссмейстеров с визуальной оценкой каждого хода и возможностью загрузки собственных партий.
 
 ![Chess Analytics](https://img.shields.io/badge/Chess-Analytics-blue?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHRleHQgeD0iNCIgeT0iMjAiIGZvbnQtc2l6ZT0iMjAiPuKZmjwvdGV4dD48L3N2Zz4=)
-![Version](https://img.shields.io/badge/version-v1.2.3-brightgreen)
+![Version](https://img.shields.io/badge/version-v1.2.5-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)
 ![Offline](https://img.shields.io/badge/offline-Stockfish%20WASM-purple)
 ![Node](https://img.shields.io/badge/node-%3E%3D20.19-326932)
@@ -14,9 +14,9 @@
 
 ### Вариант 1: Готовый файл из релиза (без установки)
 
-В [Releases](../../releases) на GitHub лежит самодостаточный файл `ChessAnalytics-v1.2.3.html` (и его `.sha256`) — все стили, скрипты и движок Stockfish WASM встроены в него.
+В [Releases](../../releases) на GitHub лежит самодостаточный файл `ChessAnalytics-v1.2.5.html` (и его `.sha256`) — все стили, скрипты и движок Stockfish WASM встроены в него.
 
-1. Скачайте **`ChessAnalytics-v1.2.3.html`** из релиза v1.2.3
+1. Скачайте **`ChessAnalytics-v1.2.5.html`** из релиза v1.2.5
 2. Откройте файл в любом браузере (Chrome, Firefox, Edge, Safari)
 3. Готово: сайт и анализ работают без сервера и без интернета
 
@@ -40,8 +40,8 @@ npm run dev         # http://localhost:5173
 ```bash
 npm ci
 npm run verify
-cp dist/index.html ChessAnalytics-v1.2.3.html
-sha256sum ChessAnalytics-v1.2.3.html > ChessAnalytics-v1.2.3.html.sha256
+cp dist/index.html ChessAnalytics-v1.2.5.html
+sha256sum ChessAnalytics-v1.2.5.html > ChessAnalytics-v1.2.5.html.sha256
 git tag -a v1.2.3 -m "Release v1.2.3"
 git push --follow-tags
 ```
@@ -53,8 +53,8 @@ Push тега `v*` автоматически запускает workflow `.gith
 ## 📋 Возможности
 
 ### 🏆 Каталог партий (3000)
-- **495 партий реальных шахматистов**: 20 легендарных с названиями и развёрнутыми комментариями (Каспаров, Морфи, Фишер, Таль, Андерсен и др.) + **475 исторических партий** из коллекции `famous_games.pgn` (Стейниц, Тарраш, Чигорин, Эйве, Боголюбов, Нимцович, Алехин, Капабланка, Ботвинник, Смыслов, Петросян, Спасский, Корчной, Карпов, Каспаров и др.) с **~6000 оригинальных аннотаций**
-- **2505 сгенерированных** с реальными дебютными последовательностями из 25 дебютных систем
+- **731 партия реальных шахматистов**: 20 легендарных с названиями и развёрнутыми комментариями (Каспаров, Морфи, Фишер, Таль, Андерсен и др.) + **475 исторических партий** из `famous_games.pgn` + **236 партий** из `newyork1924.pgn`, `immortal_games.pgn`, `kramnik.pgn`, `polgar.pgn`, `great_masters.pgn`, `exeter_lessons_from_tal.pgn` (Тартаковер, Мароци, Яновский, Капабланка, Рети, Пиллсбери, Крамник, Полгар, Ананд, Иванчук и др.) с **~7700 оригинальных аннотаций**
+- **2269 сгенерированных** с реальными дебютными последовательностями из 25 дебютных систем
 - Удобный каталог: вкладки «Все / Классика / Загруженные / Мои», быстрые фильтры результата, поиск, сортировка (по году, длине, дебюту), бесконечная прокрутка, кнопка «Случайная партия» и отметка открытой партии
 
 ### 🔍 Система фильтров
@@ -166,7 +166,8 @@ src/
 ├── data/
 │   ├── curatedGames.ts        # 20 легендарных партий с комментариями
 │   ├── realGames.ts           # 475 исторических партий реальных игроков с аннотациями
-│   └── games.ts               # Каталог 3000 партий (495 реальных + 2505 дебютных, ленивая материализация)
+│   ├── historicalGames.ts     # 236 партий из коллекции chess_db (Нью-Йорк 1924, Крамник, Полгар и др.)
+│   └── games.ts               # Каталог 3000 партий (731 реальная + 2269 дебютных, ленивая материализация)
 │
 └── utils/
     ├── chess.ts               # Классификация качества ходов и анализ партии
