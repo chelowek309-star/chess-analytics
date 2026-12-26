@@ -17,8 +17,8 @@ export function createChess(fen?: string): Chess {
   return fen ? new Chess(fen) : new Chess();
 }
 
-export function buildPositions(moves: string[]): { chess: Chess; fens: string[]; sans: string[]; ucis: string[] } {
-  const chess = new Chess();
+export function buildPositions(moves: string[], startFen = START_FEN): { chess: Chess; fens: string[]; sans: string[]; ucis: string[] } {
+  const chess = new Chess(startFen);
   const fens: string[] = [chess.fen()];
   const sans: string[] = [];
   const ucis: string[] = [];

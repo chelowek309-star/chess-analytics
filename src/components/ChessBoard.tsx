@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { Square } from 'chess.js';
 import { ChessPiece } from './ChessPiece';
@@ -10,6 +10,16 @@ interface ChessBoardProps {
   bestMove?: { from: string; to: string } | null;
   moveDirection?: 1 | -1;
   className?: string;
+  /** User-drawn right-click arrows */
+  arrows?: { from: string; to: string }[];
+  /** User right-click highlights */
+  highlights?: string[];
+  onArrowsChange?: (arrows: { from: string; to: string }[]) => void;
+  onHighlightsChange?: (squares: string[]) => void;
+  /** Drag & drop (or click-to-move) callback for board interaction */
+  onUserMove?: (from: string, to: string) => void;
+  /** If true, board accepts user moves even when the displayed ply is not the last */
+  allowUserMoves?: boolean;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -79,6 +89,12 @@ export function ChessBoard({
   bestMove,
   moveDirection = 1,
   className = '',
+  arrows = [],
+  highlights = [],
+  onArrowsChange,
+  onHighlightsChange,
+  onUserMove,
+  allowUserMoves = false,
 }: ChessBoardProps) {
   const placement = useMemo(() => parsePlacement(fen), [fen]);
   const [glide, setGlide] = useState<Glide | null>(null);
@@ -92,6 +108,91 @@ export function ChessBoard({
   lastMoveRef.current = lastMove;
   orientationRef.current = orientation;
   directionRef.current = moveDirection;
+
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ from: Square; x: number; y: number; active: boolean } | null>(null);
+  useEffect(() => {
+    if (!drag) return;
+    const move = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) {
+        setDrag((d) => (d && !d.active ? { ...d, active: true } : d));
+      }
+    };
+    window.addEventListener('pointermove', move);
+    return () => window.removeEventListener('pointermove', move);
+  }, [drag]);
+  const [selected, setSelected] = useState<Square | null>(null);
+  const arrowStart = useRef<Square | null>(null);
+  const arrowsRef = useRef(arrows);
+  const highlightsRef = useRef(highlights);
+  arrowsRef.current = arrows;
+  highlightsRef.current = highlights;
+
+  const squareFromPoint = useCallback((x: number, y: number): Square | null => {
+    const el = document.elementFromPoint(x, y);
+    const sq = el?.closest('[data-square]')?.getAttribute('data-square');
+    return sq ? (sq as Square) : null;
+  }, []);
+
+  const handlePieceDown = useCallback((e: React.PointerEvent, square: Square) => {
+    if (e.button !== 0 || !onUserMove || !allowUserMoves) return;
+    e.preventDefault();
+    setDrag({ from: square, x: e.clientX, y: e.clientY, active: false });
+  }, [onUserMove, allowUserMoves]);
+
+  const handleBoardDown = useCallback((e: React.PointerEvent) => {
+    if (e.button !== 2) return;
+    e.preventDefault();
+    const sq = squareFromPoint(e.clientX, e.clientY);
+    arrowStart.current = sq;
+  }, [squareFromPoint]);
+
+  const handleBoardUp = useCallback((e: React.PointerEvent) => {
+    if (e.button === 2 && arrowStart.current) {
+      const start = arrowStart.current;
+      arrowStart.current = null;
+      const end = squareFromPoint(e.clientX, e.clientY);
+      if (end && end !== start) {
+        const exists = arrowsRef.current.some((a) => a.from === start && a.to === end);
+        onArrowsChange?.(exists
+          ? arrowsRef.current.filter((a) => !(a.from === start && a.to === end))
+          : [...arrowsRef.current, { from: start, to: end }]);
+      } else if (end === start) {
+        onHighlightsChange?.(highlightsRef.current.includes(start)
+          ? highlightsRef.current.filter((s) => s !== start)
+          : [...highlightsRef.current, start]);
+      } else {
+        onArrowsChange?.([]);
+        onHighlightsChange?.([]);
+      }
+      return;
+    }
+    if (e.button !== 0 || !drag) return;
+    const target = squareFromPoint(e.clientX, e.clientY);
+    const movedFar = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6;
+    if (target && target !== drag.from && movedFar) {
+      onUserMove?.(drag.from, target);
+      setSelected(null);
+    } else if (target === drag.from || !movedFar) {
+      // Click-to-move fallback alongside drag & drop
+      if (selected && selected !== drag.from) {
+        onUserMove?.(selected, drag.from);
+        setSelected(null);
+      } else {
+        setSelected((prev) => (prev === drag.from ? null : drag.from));
+      }
+    }
+    setDrag(null);
+  }, [drag, selected, onUserMove, squareFromPoint, onArrowsChange, onHighlightsChange]);
+
+  useEffect(() => {
+    if (!onArrowsChange && !onHighlightsChange) return;
+    const clear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { onArrowsChange?.([]); onHighlightsChange?.([]); }
+    };
+    window.addEventListener('keydown', clear);
+    return () => window.removeEventListener('keydown', clear);
+  }, [onArrowsChange, onHighlightsChange]);
 
   useEffect(() => {
     const prev = prevFen.current;
@@ -193,6 +294,8 @@ export function ChessBoard({
   }, [fen]);
 
   const flipped = orientation === 'b';
+  const userArrows = arrows.filter((a) => a.from && a.to && a.from !== a.to);
+  void boardRef;
   const bestFrom = bestMove ? centerOf(bestMove.from, flipped) : null;
   const bestTo = bestMove ? centerOf(bestMove.to, flipped) : null;
   const arrow = bestFrom && bestTo && bestMove && bestMove.from !== bestMove.to
@@ -233,9 +336,21 @@ export function ChessBoard({
         <div
           key={square}
           className="square-highlight flex items-center justify-center"
-          style={{ backgroundColor: isLight ? 'var(--board-light)' : 'var(--board-dark)' }}
+          style={{
+            backgroundColor: isLight ? 'var(--board-light)' : 'var(--board-dark)',
+            cursor: onUserMove && allowUserMoves && piece ? 'grab' : undefined,
+          }}
           data-square={square}
+          onPointerDown={handleBoardDown}
+          onPointerUp={handleBoardUp}
+          onContextMenu={(e) => e.preventDefault()}
         >
+          {highlights.includes(square) && (
+            <div className="absolute inset-0 pointer-events-none" style={{ background: 'rgba(77, 159, 230, 0.45)' }} />
+          )}
+          {selected === square && (
+            <div className="absolute inset-0 pointer-events-none" style={{ boxShadow: 'inset 0 0 0 3px rgba(111, 168, 56, 0.9)' }} />
+          )}
           {isLast && (
             <div className="absolute inset-0 pointer-events-none" style={{ background: 'var(--last-move)' }} />
           )}
@@ -285,11 +400,12 @@ export function ChessBoard({
             <div
               key={`${square}-${piece.color}${piece.type}-${glide?.id ?? 0}`}
               className="piece-cell flex items-center justify-center"
-              style={mover ? {
+              onPointerDown={(e) => handlePieceDown(e, square)}
+              style={{ touchAction: 'none', ...(mover ? {
                 animation: `piece-glide ${glide?.duration ?? 200}ms cubic-bezier(0.22, 0.85, 0.28, 1)`,
                 ['--dx' as string]: `${mover.dx}%`,
                 ['--dy' as string]: `${mover.dy}%`,
-              } : undefined}
+              } : {})}}
             >
               <div className="w-[92%] h-[92%] piece-shadow">
                 <ChessPiece type={piece.type} color={piece.color} />
@@ -323,6 +439,34 @@ export function ChessBoard({
             strokeWidth="2.3"
             strokeLinecap="round"
           />
+        </svg>
+      )}
+      {drag?.active && placement[drag.from] && (
+        <div
+          className="pointer-events-none fixed z-[60] w-[56px] h-[56px]"
+          style={{ left: drag.x - 28, top: drag.y - 28 }}
+        >
+          <ChessPiece type={placement[drag.from].type} color={placement[drag.from].color} size="56px" />
+        </div>
+      )}
+      {userArrows.length > 0 && (
+        <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full pointer-events-none">
+          {userArrows.map((a, idx) => {
+            const f = centerOf(a.from, flipped), t = centerOf(a.to, flipped);
+            if (!f || !t || a.from === a.to) return null;
+            const dx = t.x - f.x, dy = t.y - f.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const ux = dx / len, uy = dy / len;
+            const x2 = t.x - ux * 3, y2 = t.y - uy * 3;
+            const bx = x2 - ux * 3.1, by = y2 - uy * 3.1;
+            const px = -uy * 2.2, py = ux * 2.2;
+            return (
+              <g key={`${a.from}-${a.to}-${idx}`}>
+                <line x1={f.x} y1={f.y} x2={x2} y2={y2} stroke="rgba(77, 159, 230, 0.85)" strokeWidth="2.3" strokeLinecap="round" />
+                <path d={`M ${bx + px} ${by + py} L ${x2} ${y2} L ${bx - px} ${by - py} Z`} fill="rgba(77, 159, 230, 0.92)" />
+              </g>
+            );
+          })}
         </svg>
       )}
     </div>

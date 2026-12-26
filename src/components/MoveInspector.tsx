@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import type { Language, MoveEvaluation } from '@/types';
+import { narrateMove } from '@/ai/narrator';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { explainMove, insightText, motifLabel, qualityInfo } from '@/utils/moveExplanations';
 import { scoreToText } from '@/utils/chessEngine';
@@ -54,6 +56,12 @@ export function MoveInspector({
   const motifRaw = current ? motifLabel(current.motifKey, language) : '';
   const motif = motifRaw && motifRaw !== info?.label ? motifRaw : '';
   const text = current?.insight ? insightText(current.insight, language) : null;
+  const narration = useMemo(() => {
+    if (!current) return null;
+    const base = current.insight ? insightText(current.insight, language).consequence : explainMove(current, language);
+    const ai = narrateMove(current, language, base);
+    return { ...ai, extra: ai.whatHappened && ai.whatHappened !== base ? ai.whatHappened : '' };
+  }, [current, language]);
   const hasBetterMove = !!current?.bestMove && current.bestMove !== current.uci;
   const bestPiece = current && hasBetterMove ? pieceAt(current.fenBefore, current.bestMove!.slice(0, 2)) : null;
   const statusText = error
@@ -99,6 +107,7 @@ export function MoveInspector({
                 </span>
               )}
               {text?.tags.map((tag) => <Chip key={tag} color="var(--text)">{tag}</Chip>)}
+              {narration?.tags.map((tag) => <Chip key={`ai-${tag}`} color="var(--accent)">{tag}</Chip>)}
               <span className="ml-auto text-[12px] font-semibold" style={{ color: info.badge ? `var(--q-${current.quality})` : 'var(--muted)' }}>
                 {info.label}
               </span>
@@ -137,6 +146,16 @@ export function MoveInspector({
             >
               <div className="text-[10px] font-bold mb-1" style={{ color: 'var(--muted)' }}>{t('whatHappened')}</div>
               {text?.consequence ?? explainMove(current, language)}
+              {narration?.extra && (
+                <div className="mt-1.5" style={{ color: 'var(--text)' }}>
+                  <span className="font-bold" style={{ color: 'var(--accent)' }}>AI: </span>{narration.extra}
+                </div>
+              )}
+              {narration?.plan && (
+                <div className="mt-1.5 text-[11px]" style={{ color: 'var(--muted)' }}>
+                  <b>{t('aiPlan')}:</b> {narration.plan}
+                </div>
+              )}
               {current.comment && (
                 <div className="mt-2 pt-2 border-t italic" style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}>
                   {current.comment}

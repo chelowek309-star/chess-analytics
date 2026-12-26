@@ -14,7 +14,8 @@ interface CatalogModalProps {
   selectedId?: string | null;
 }
 
-const PAGE_SIZE = 50;
+const ROW_H = 52;
+const OVERSCAN = 8;
 type SortKey = 'curated' | 'year-desc' | 'year-asc' | 'ply-desc' | 'opening';
 type TabKey = 'all' | 'curated' | 'uploaded' | 'saved';
 
@@ -28,9 +29,9 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
   const [player, setPlayer] = useState('');
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [sort, setSort] = useState<SortKey>('curated');
-  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportH, setViewportH] = useState(700);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -77,19 +78,20 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
     return list;
   }, [entries, deferredQuery, year, result, opening, player, tab, sort, savedIds, language]);
 
-  useEffect(() => { setVisible(PAGE_SIZE); scrollRef.current?.scrollTo({ top: 0 }); }, [deferredQuery, year, result, opening, player, tab, sort]);
+  useEffect(() => { setScrollTop(0); scrollRef.current?.scrollTo({ top: 0 }); }, [deferredQuery, year, result, opening, player, tab, sort]);
 
-  // Infinite scroll
   useEffect(() => {
-    const target = sentinelRef.current;
-    const root = scrollRef.current;
-    if (!target || !root || visible >= filtered.length) return;
-    const observer = new IntersectionObserver((hits) => {
-      if (hits[0]?.isIntersecting) setVisible((v) => Math.min(filtered.length, v + PAGE_SIZE));
-    }, { root, rootMargin: '180px' });
-    observer.observe(target);
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => setViewportH(el.clientHeight || 700);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
     return () => observer.disconnect();
-  }, [visible, filtered.length]);
+  }, []);
+
+  const start = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
+  const end = Math.min(filtered.length, Math.ceil((scrollTop + viewportH) / ROW_H) + OVERSCAN);
 
   const handleSelect = useCallback((id: string) => { onSelect(id); onClose(); }, [onSelect, onClose]);
   const reset = () => {
@@ -203,7 +205,7 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
         </div>
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+      <div ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} className="flex-1 overflow-y-auto px-4 py-4">
         <div className="max-w-[1200px] mx-auto card overflow-hidden">
           <div
             className="grid grid-cols-[3.8rem_1fr_3.4rem] sm:grid-cols-[3.8rem_1fr_11rem_3.4rem_3.4rem] gap-3 px-3 py-2 text-[11px] font-semibold sticky top-0 z-10"
@@ -222,28 +224,17 @@ export function CatalogModal({ entries, onClose, onSelect, initialTab = 'all', s
             </div>
           ) : (
             <>
-              {filtered.slice(0, visible).map((entry, i) => (
+              {start > 0 && <div style={{ height: start * ROW_H }} />}
+              {filtered.slice(start, end).map((entry, i) => (
                 <GameCard
                   key={entry.id}
                   entry={entry}
-                  index={i}
+                  index={start + i}
                   active={entry.id === selectedId}
                   onSelect={handleSelect}
                 />
               ))}
-              <div ref={sentinelRef} className="text-center py-3">
-                {visible < filtered.length ? (
-                  <button type="button" className="btn ghost sm" onClick={() => setVisible((v) => Math.min(filtered.length, v + PAGE_SIZE))}>
-                    {language === 'ru'
-                      ? `Показать ещё (${filtered.length - visible})`
-                      : `Load more (${filtered.length - visible})`}
-                  </button>
-                ) : (
-                  <span className="mono text-[11px]" style={{ color: 'var(--muted)' }}>
-                    {language === 'ru' ? `Показано ${filtered.length} из ${filtered.length}` : `Showing ${filtered.length} of ${filtered.length}`}
-                  </span>
-                )}
-              </div>
+              {end < filtered.length && <div style={{ height: (filtered.length - end) * ROW_H }} />}
             </>
           )}
         </div>

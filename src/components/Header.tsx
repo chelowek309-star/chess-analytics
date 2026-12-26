@@ -8,9 +8,10 @@ interface HeaderProps {
   onOpenCatalog: () => void;
   onOpenUpload: () => void;
   onOpenSaved: () => void;
+  onOpenEditor: () => void;
 }
 
-export function Header({ onOpenCatalog, onOpenUpload, onOpenSaved }: HeaderProps) {
+export function Header({ onOpenCatalog, onOpenUpload, onOpenSaved, onOpenEditor }: HeaderProps) {
   const { t } = useLanguage();
   return (
     <header
@@ -31,6 +32,7 @@ export function Header({ onOpenCatalog, onOpenUpload, onOpenSaved }: HeaderProps
 
         <nav className="flex items-center gap-1.5 ml-2">
           <button type="button" className="btn ghost sm" onClick={onOpenCatalog}><IconList size={14} />{t('catalog')}</button>
+          <button type="button" className="btn ghost sm" onClick={onOpenEditor}>{t('boardEditor')}</button>
           <button type="button" className="btn primary sm" onClick={onOpenUpload}><IconUpload size={14} />{t('uploadPgn')}</button>
         </nav>
 

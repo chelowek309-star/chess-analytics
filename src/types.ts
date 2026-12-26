@@ -21,6 +21,8 @@ export interface ChessGame {
   opening: string;
   eco?: string;
   moves: string[];
+  /** Optional custom starting FEN for user-set-up positions */
+  initialFen?: string;
   /** 0-based ply index -> expert comment from curated PGN */
   comments?: Record<number, string>;
   titleRu?: string;

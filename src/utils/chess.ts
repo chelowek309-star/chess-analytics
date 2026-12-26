@@ -116,7 +116,7 @@ function heuristicScore(fen: string): EngineScore {
 
 export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}): Promise<MoveEvaluation[]> {
   const { onUpdate, isCancelled } = options;
-  const { fens, sans, ucis } = buildPositions(game.moves);
+  const { fens, sans, ucis } = buildPositions(game.moves, game.initialFen);
   const total = ucis.length;
   const evaluations: MoveEvaluation[] = [];
   if (total === 0) {
@@ -125,7 +125,7 @@ export async function analyzeGame(game: ChessGame, options: AnalysisOptions = {}
   }
 
   // Reconstruct independent position snapshots for feature detection
-  const boards: Chess[] = [new Chess()];
+  const boards: Chess[] = [new Chess(game.initialFen ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')];
   for (const san of sans) {
     const b = new Chess(boards[boards.length - 1].fen());
     b.move(san);

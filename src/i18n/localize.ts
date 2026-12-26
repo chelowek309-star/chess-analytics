@@ -1,4 +1,5 @@
 import type { Language } from '@/types';
+import { transliterateRu } from './transliterate';
 
 /** Russian names for opening lines used in the catalog and detected from PGN. */
 const OPENING_RU: Record<string, string> = {
@@ -1125,12 +1126,12 @@ export function localizeOpening(name: string, language: Language): string {
 }
 
 export function localizePlayer(name: string, language: Language): string {
-  return language === 'ru' ? (PLAYER_RU[name] ?? name) : name;
+  return language === 'ru' ? (PLAYER_RU[name] ?? transliterateRu(name)) : name;
 }
 
 export function localizeTournament(value: string, language: Language): string {
   if (language !== 'ru') return value;
   const [place, ...rest] = value.split(' · ');
-  const translated = TOURNAMENT_RU[place] ?? place;
+  const translated = TOURNAMENT_RU[place] ?? (place.trim() ? transliterateRu(place) : place);
   return rest.length ? [translated, ...rest].join(' · ') : translated;
 }

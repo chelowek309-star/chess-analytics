@@ -3,7 +3,7 @@
 Веб-приложение для анализа шахматных партий великих гроссмейстеров с визуальной оценкой каждого хода и возможностью загрузки собственных партий.
 
 ![Chess Analytics](https://img.shields.io/badge/Chess-Analytics-blue?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHRleHQgeD0iNCIgeT0iMjAiIGZvbnQtc2l6ZT0iMjAiPuKZmjwvdGV4dD48L3N2Zz4=)
-![Version](https://img.shields.io/badge/version-v1.2.6-brightgreen)
+![Version](https://img.shields.io/badge/version-v2.0.0-beta.1-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)
 ![Offline](https://img.shields.io/badge/offline-Stockfish%20WASM-purple)
 ![Node](https://img.shields.io/badge/node-%3E%3D20.19-326932)
@@ -14,9 +14,9 @@
 
 ### Вариант 1: Готовый файл из релиза (без установки)
 
-В [Releases](../../releases) на GitHub лежит самодостаточный файл `ChessAnalytics-v1.2.6.html` (и его `.sha256`) — все стили, скрипты и движок Stockfish WASM встроены в него.
+В [Releases](../../releases) на GitHub лежит самодостаточный файл `ChessAnalytics-v2.0.0-beta.1.html` (и его `.sha256`) — все стили, скрипты и движок Stockfish WASM встроены в него.
 
-1. Скачайте **`ChessAnalytics-v1.2.6.html`** из релиза v1.2.6
+1. Скачайте **`ChessAnalytics-v2.0.0-beta.1.html`** из релиза v2.0.0-beta.1
 2. Откройте файл в любом браузере (Chrome, Firefox, Edge, Safari)
 3. Готово: сайт и анализ работают без сервера и без интернета
 
@@ -40,8 +40,8 @@ npm run dev         # http://localhost:5173
 ```bash
 npm ci
 npm run verify
-cp dist/index.html ChessAnalytics-v1.2.6.html
-sha256sum ChessAnalytics-v1.2.6.html > ChessAnalytics-v1.2.6.html.sha256
+cp dist/index.html ChessAnalytics-v2.0.0-beta.1.html
+sha256sum ChessAnalytics-v2.0.0-beta.1.html > ChessAnalytics-v2.0.0-beta.1.html.sha256
 git tag -a v1.2.3 -m "Release v1.2.3"
 git push --follow-tags
 ```
@@ -53,8 +53,8 @@ Push тега `v*` автоматически запускает workflow `.gith
 ## 📋 Возможности
 
 ### 🏆 Каталог партий (3000)
-- **911 партия реальных шахматистов**: 20 легендарных с названиями и развёрнутыми комментариями (Каспаров, Морфи, Фишер, Таль, Андерсен и др.) + **475 исторических партий** из `famous_games.pgn` + **236 партий** из `newyork1924.pgn`, `immortal_games.pgn`, `kramnik.pgn`, `polgar.pgn`, `great_masters.pgn`, `exeter_lessons_from_tal.pgn` + **180 партий** из `middleg.pgn`, `perle.pgn`, `europe_echecs.pgn`, `human_computer.pgn`, `GM_games.pgn`, `hartwig.pgn`, `electronic_campfire.pgn`, `schiller.pgn` (Алехин, Ботвинник, Смыслов, Бронштейн, Тартаковер, Капабланка, Рети, Крамник, Полгар, Ананд, Иванчук, Каспаров — Deep Blue, Менчик и др.) с **~9300 оригинальных аннотаций**
-- **2089 сгенерированных** с реальными дебютными последовательностями из 25 дебютных систем
+- **2478 партий реальных шахматистов** с **~14 900 оригинальными аннотациями**: 911 партия загружается сразу, ещё **1567 партий** лежат в встроенном gz-архиве (`compressedGames.ts`, распаковка `fflate` по требованию) — 26 файлов коллекции `mcostalba/chess_db`. Имена и турниры локализуются словарём и детерминированной транслитерацией.
+- **2089 сгенерированных** с реальными дебютными последовательностями из 25 дебютных систем. Каталог — **4567 партий**, виртуализированный список (в DOM только видимые строки).
 - Удобный каталог: вкладки «Все / Классика / Загруженные / Мои», быстрые фильтры результата, поиск, сортировка (по году, длине, дебюту), бесконечная прокрутка, кнопка «Случайная партия» и отметка открытой партии
 
 ### 🔍 Система фильтров
@@ -159,15 +159,24 @@ src/
 │   ├── ThemeContext.tsx        # Контекст темы (тёмная / светлая)
 │   └── AuthContext.tsx         # Контекст авторизации
 │
+├── ai/                        # Собственный аналитический слой поверх Stockfish
+│   ├── features.ts            # Признаки позиции (пешки, король, фигуры, фаза)
+│   ├── motifs.ts              # Тактические мотивы (вилка, связка, протыкание, жертва)
+│   ├── planner.ts             # Позиционный план сторон
+│   ├── narrator.ts            # Связный разбор хода RU/EN
+│   └── review.ts              # Сводка Game Review по фазам и ключевым моментам
 ├── i18n/
 │   ├── translations.ts        # Словарь RU/EN
-│   └── localize.ts            # Русские названия дебютов, игроков и турниров
+│   ├── localize.ts            # Русские названия дебютов, игроков и турниров
+│   └── transliterate.ts       # Детерминированная транслитерация для архивных имён
 │
 ├── data/
 │   ├── curatedGames.ts        # 20 легендарных партий с комментариями
 │   ├── realGames.ts           # 475 исторических партий реальных игроков с аннотациями
 │   ├── historicalGames.ts     # 236 партий из коллекции chess_db (Нью-Йорк 1924, Крамник, Полгар и др.)
 │   ├── archiveGames.ts        # 180 партий из архива chess_db (Алехин, Ботвинник, Каспаров — Deep Blue и др.)
+│   ├── compressedGames.ts     # 1567 партий в base64+gzip (ldr-распаковка по требованию)
+│   ├── compressedDb.ts        # Индекс метаданных + ленивая загрузка партий из архива (fflate)
 │   └── games.ts               # Каталог 3000 партий (911 реальная + 2089 дебютных, ленивая материализация)
 │
 └── utils/

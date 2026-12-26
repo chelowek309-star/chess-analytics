@@ -9,6 +9,7 @@ import { IconFirst, IconFlip, IconLast, IconNext, IconPause, IconPlay, IconPrev,
 import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
 import { GameReport } from './GameReport';
+import { ReviewSummary } from './ReviewSummary';
 import { MoveInspector } from './MoveInspector';
 import { QualityTable } from './QualityTable';
 import { analyzeGame, accuracyFromEvaluations } from '@/utils/chess';
@@ -84,6 +85,8 @@ function PlayerBar({
 export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysisProps) {
   const { language, t } = useLanguage();
   const { user, saveGame, isSaved } = useAuth();
+  const [activeGame, setActiveGame] = useState(game);
+  useEffect(() => { setActiveGame(game); }, [game]);
   const [currentPly, setCurrentPly] = useState(0);
   const [orientation, setOrientation] = useState<'w' | 'b'>('w');
   const [autoplay, setAutoplay] = useState(false);
@@ -94,6 +97,8 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const [engineError, setEngineError] = useState<string | undefined>();
   const [copied, setCopied] = useState(false);
   const [showBestArrow, setShowBestArrow] = useState(true);
+  const [arrows, setArrows] = useState<{ from: string; to: string }[]>([]);
+  const [highlights, setHighlights] = useState<string[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [runTrigger, setRunTrigger] = useState(0);
   const runRef = useRef(0);
@@ -106,17 +111,19 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     stockfish.cancel();
     setCurrentPly(game && game.moves.length > 0 ? 1 : 0);
     setPreviewIndex(null);
+    setArrows([]);
+    setHighlights([]);
     setAutoplay(false);
     setEvaluations([]);
     setProgress(0);
     setEngineError(undefined);
-    if (!game) { setAnalyzing(false); return; }
+    if (!activeGame) { setAnalyzing(false); return; }
     const myRun = ++runRef.current;
     cancelledRef.current = false;
     const active = () => !cancelledRef.current && runRef.current === myRun;
     let engineActive = false;
     setAnalyzing(true);
-    const runHeuristic = () => analyzeGame(game, {
+    const runHeuristic = () => analyzeGame(activeGame, {
       isCancelled: () => !active() || engineActive,
       onUpdate: (list, p) => {
         if (!active() || engineActive) return;
@@ -131,7 +138,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       engineActive = true;
       setEngineReady(true);
       setAnalyzing(true);
-      return analyzeGame(game, {
+      return analyzeGame(activeGame, {
         isCancelled: () => !active(),
         onUpdate: (list, p) => {
           if (!active()) return;
@@ -148,15 +155,15 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       runHeuristic();
     });
     return () => { cancelledRef.current = true; stockfish.cancel(); };
-  }, [game, runTrigger]);
+  }, [activeGame, runTrigger]);
 
   // Precompute all positions once per game; navigating plies is then O(1).
   const positions = useMemo(() => {
-    const chess = new Chess();
+    const chess = new Chess(activeGame?.initialFen);
     const fens = [chess.fen()];
     const hist: { from: string; to: string; san: string }[] = [];
-    if (game) {
-      for (const san of game.moves) {
+    if (activeGame) {
+      for (const san of activeGame.moves) {
         try {
           const move = chess.move(san);
           hist.push({ from: move.from, to: move.to, san: move.san });
@@ -165,11 +172,24 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       }
     }
     return { fens, history: hist };
-  }, [game]);
+  }, [activeGame]);
   const history = positions.history;
   const ply = Math.min(currentPly, history.length);
   const fen = positions.fens[ply];
   const lastMove = ply > 0 ? { from: history[ply - 1].from, to: history[ply - 1].to } : null;
+
+  const handleUserMove = useCallback((from: string, to: string) => {
+    if (!activeGame) return;
+    const chess = new Chess(positions.fens[ply]);
+    try {
+      const move = chess.move({ from, to, promotion: 'q' });
+      const nextMoves = [...activeGame.moves.slice(0, ply), move.san];
+      setActiveGame({ ...activeGame, moves: nextMoves });
+      setCurrentPly(nextMoves.length);
+      setAutoplay(false);
+      setPreviewIndex(null);
+    } catch { /* illegal user move */ }
+  }, [activeGame, positions.fens, ply]);
 
   useEffect(() => { prevPlyRef.current = currentPly; }, [currentPly]);
 
@@ -213,7 +233,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   }, [currentEval]);
 
   useEffect(() => {
-    if (!autoplay || !game) return;
+    if (!autoplay || !activeGame) return;
     const timer = window.setInterval(() => {
       setCurrentPly((p) => {
         if (p >= totalMoves) { setAutoplay(false); return p; }
@@ -277,7 +297,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const blackAcc = useMemo(() => accuracyFromEvaluations(evaluations, 'b'), [evaluations]);
   const ready = evaluations.length > 0;
 
-  if (!game) {
+  if (!activeGame) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="card p-8 text-center max-w-md">
@@ -292,11 +312,11 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     );
   }
 
-  const title = language === 'ru' ? game.titleRu : game.titleEn;
-  const whiteName = localizePlayer(game.white, language);
-  const blackName = localizePlayer(game.black, language);
-  const openingName = localizeOpening(game.opening, language);
-  const tournamentName = localizeTournament(game.tournament, language);
+  const title = language === 'ru' ? activeGame.titleRu : activeGame.titleEn;
+  const whiteName = localizePlayer(activeGame.white, language);
+  const blackName = localizePlayer(activeGame.black, language);
+  const openingName = localizeOpening(activeGame.opening, language);
+  const tournamentName = localizeTournament(activeGame.tournament, language);
   const copyText = async (text: string, onDone: () => void) => {
     let ok = false;
     try {
@@ -320,9 +340,9 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       window.setTimeout(() => setCopied(false), 1800);
     }
   };
-  const copyPgn = () => copyText(gameToPgn(game), () => setCopied(true));
+  const copyPgn = () => copyText(gameToPgn(activeGame), () => setCopied(true));
   const copyFen = () => copyText(displayFen, () => setCopied(true));
-  const saved = isSaved(game.id);
+  const saved = isSaved(activeGame.id);
   const topColor: 'w' | 'b' = orientation === 'w' ? 'b' : 'w';
   const bottomColor: 'w' | 'b' = orientation === 'w' ? 'w' : 'b';
   const displayFen = previewStep?.fen ?? fen;
@@ -340,23 +360,31 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
           <span
             className="mono text-[12px] font-bold px-2.5 py-0.5 pill"
             style={{
-              background: game.result === '1/2-1/2' ? 'var(--surface-3)' : 'var(--accent-soft)',
-              color: game.result === '1/2-1/2' ? 'var(--muted)' : 'var(--accent)',
+              background: activeGame.result === '1/2-1/2' ? 'var(--surface-3)' : 'var(--accent-soft)',
+              color: activeGame.result === '1/2-1/2' ? 'var(--muted)' : 'var(--accent)',
             }}
           >
-            {game.result}
+            {activeGame.result}
           </span>
           <span className="font-bold text-[15px] truncate">{whiteName} <span style={{ color: 'var(--muted)' }}>–</span> {blackName}</span>
         </div>
         <span className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>
-          {openingName}{game.eco ? ` · ${game.eco}` : ''} · {game.year} · {tournamentName}
+          {openingName}{activeGame.eco ? ` · ${activeGame.eco}` : ''} · {activeGame.year} · {tournamentName}
         </span>
         {title && (
           <span className="text-[12px] truncate" style={{ color: 'var(--muted)' }}>· {title}</span>
         )}
+        {activeGame !== game && (
+          <>
+            <span className="pill text-[10px] font-bold px-2 py-0.5" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+              {t('variation')}
+            </span>
+            <button type="button" className="btn ghost sm" onClick={() => setActiveGame(game)}>{t('resetVariation')}</button>
+          </>
+        )}
         <div className="flex items-center gap-1.5 ml-auto">
           {user && !saved && (
-            <button type="button" className="btn ghost sm" onClick={() => saveGame(game)}>{t('saveToAccount')}</button>
+            <button type="button" className="btn ghost sm" onClick={() => saveGame(activeGame)}>{t('saveToAccount')}</button>
           )}
           {saved && <span className="btn sm active !cursor-default">{t('savedGames')}</span>}
           <button
@@ -418,6 +446,12 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
               lastMove={displayLastMove}
               bestMove={bestMoveArrow}
               moveDirection={moveDirection}
+              arrows={arrows}
+              highlights={highlights}
+              onArrowsChange={setArrows}
+              onHighlightsChange={setHighlights}
+              onUserMove={handleUserMove}
+              allowUserMoves
               className="flex-1 min-w-0"
             />
           </div>
@@ -474,6 +508,13 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
             evaluations={evaluations}
             totalMoves={totalMoves}
             currentPly={currentPly}
+            onSelectPly={selectPly}
+          />
+          <ReviewSummary
+            evaluations={evaluations}
+            totalMoves={totalMoves}
+            whiteName={whiteName}
+            blackName={blackName}
             onSelectPly={selectPly}
           />
           <MoveInspector

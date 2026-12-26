@@ -1,4 +1,4 @@
-Chess Analytics — Third-Party Notices (v1.2.6)
+Chess Analytics — Third-Party Notices (v2.0.0-beta.1)
 =============================================
 
 This project is distributed under the GNU General Public License v3.0 only
@@ -32,6 +32,7 @@ Runtime libraries (bundled dependencies)
 - React 19.2.3 / React DOM 19.2.3 — MIT License (Meta Platforms, Inc.)
 - clsx 2.1.1 — MIT License
 - tailwind-merge 3.4.0 — MIT License
+- fflate 0.8.2 — MIT License (in-browser gzip decompression for the embedded archive)
 - Tailwind CSS 4.1.17 — MIT License
 - Vite 7.3.2, @vitejs/plugin-react 5.1.1, vite-plugin-singlefile 2.3.0 — MIT License
 - TypeScript 5.9.3 — Apache-2.0 License
@@ -48,5 +49,14 @@ public PGN collections in mcostalba/chess_db: "famous_games.pgn",
 "europe_echecs.pgn", "human_computer.pgn", "GM_games.pgn", "hartwig.pgn",
 "electronic_campfire.pgn" and "schiller.pgn". These collections gather
 historical games with annotations by various chess authors and editors.
-The remaining 2089 catalog games are deterministically
+An additional 1567 games from the remaining public PGN files in mcostalba/chess_db
+("middleg.pgn", "perle.pgn", "europe_echecs.pgn", "human_computer.pgn",
+"GM_games.pgn", "hartwig.pgn", "electronic_campfire.pgn", "schiller.pgn",
+"chessdoctor.pgn", "d00_chess_informant.pgn", "hayes.pgn", "moscow64.pgn",
+"pon_korch.pgn", "romero.pgn", "russian_chess.pgn", "scarborough_2001.pgn",
+"scca.pgn", "semicomm.pgn", "ambiguous.pgn", "exeter_lessons_from_tal.pgn",
+"newyork1924.pgn", "immortal_games.pgn", "polgar.pgn", "great_masters.pgn",
+"kramnik.pgn") are stored gzip-compressed in src/data/compressedGames.ts and
+decoded on demand. In total the catalog holds 2478 authentic games with ~14,900
+annotations. The remaining 2089 catalog games are deterministically
 generated from standard opening theory sequences using chess.js.

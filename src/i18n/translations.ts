@@ -122,6 +122,14 @@ const ru = {
   sortYearDesc: 'Сначала новые',
   sortYearAsc: 'Сначала старые',
   evalFromWhite: 'Оценка (белые вверх)',
+  reviewSummary: 'Обзор партии · ИИ',
+  keyMoments: 'Ключевые моменты',
+  aiPlan: 'План',
+  boardEditor: 'Редактор позиции',
+  analyzeFen: 'Анализировать FEN',
+  resetPosition: 'Начальная позиция',
+  variation: 'Вариант',
+  resetVariation: 'К партии',
   vs: 'против',
 };
 
@@ -249,6 +257,14 @@ const en: Record<TranslationKey, string> = {
   sortYearDesc: 'Newest first',
   sortYearAsc: 'Oldest first',
   evalFromWhite: 'Evaluation (white up)',
+  reviewSummary: 'Game Review · AI',
+  keyMoments: 'Key moments',
+  aiPlan: 'Plan',
+  boardEditor: 'Position editor',
+  analyzeFen: 'Analyze FEN',
+  resetPosition: 'Starting position',
+  variation: 'Variation',
+  resetVariation: 'Back to game',
   vs: 'vs',
 };
 
