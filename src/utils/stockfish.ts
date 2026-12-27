@@ -2,18 +2,41 @@ import stockfishLoader from 'stockfish.js/stockfish.wasm.js?raw';
 import { STOCKFISH_WASM_BASE64 } from './stockfishWasm';
 import type { EngineEvaluation, EngineScore } from '@/types';
 
-interface AnalysisJob {
+interface InfoData {
+  multipv: number;
+  depth: number;
+  score: EngineScore;
+  pv: string[];
+  nodes: number;
+  exact: boolean;
+}
+
+interface BaseJob {
   fen: string;
   key: string;
   timeMs: number;
   depth: number;
   searchMoves?: string;
-  resolve: (evaluation: EngineEvaluation) => void;
-  lastInfo: { depth: number; score: EngineScore; pv: string[]; nodes: number; exact: boolean } | null;
   timer?: number;
 }
 
+interface SingleJob extends BaseJob {
+  kind: 'single';
+  resolve: (evaluation: EngineEvaluation) => void;
+  lastInfo: InfoData | null;
+}
+
+interface MultiJob extends BaseJob {
+  kind: 'multi';
+  count: number;
+  resolve: (evaluations: EngineEvaluation[]) => void;
+  pvInfos: Map<number, InfoData>;
+}
+
+type AnalysisJob = SingleJob | MultiJob;
+
 const cache = new Map<string, EngineEvaluation>();
+const multiCache = new Map<string, EngineEvaluation[]>();
 const MAX_CACHE = 2500;
 
 function scoreFromInfo(scoreCp: number, mate: number | undefined, turn: 'w' | 'b'): EngineScore {
@@ -23,6 +46,7 @@ function scoreFromInfo(scoreCp: number, mate: number | undefined, turn: 'w' | 'b
 }
 
 function parseInfoLine(line: string, turn: 'w' | 'b') {
+  const multipvMatch = /\bmultipv (\d+)/.exec(line);
   const depthMatch = /\bdepth (\d+)/.exec(line);
   const cpMatch = /\bscore cp (-?\d+)/.exec(line);
   const mateMatch = /\bscore mate (-?\d+)/.exec(line);
@@ -30,6 +54,7 @@ function parseInfoLine(line: string, turn: 'w' | 'b') {
   const pvIndex = line.indexOf(' pv ');
   if (depthMatch === null || (cpMatch === null && mateMatch === null)) return null;
   return {
+    multipv: multipvMatch ? Number(multipvMatch[1]) : 1,
     depth: Number(depthMatch[1]),
     score: scoreFromInfo(
       cpMatch ? Number(cpMatch[1]) : 0,
@@ -81,11 +106,21 @@ class StockfishEngine {
   private handleLine(line: string): void {
     for (const listener of this.listeners) listener(line);
     if (line.startsWith('info ') && this.current) {
-      const parsed = parseInfoLine(line, this.current.fen.split(' ')[1] === 'b' ? 'b' : 'w');
+      const job = this.current;
+      const parsed = parseInfoLine(line, job.fen.split(' ')[1] === 'b' ? 'b' : 'w');
       if (parsed && parsed.depth >= 4) {
-        const prev = this.current.lastInfo;
-        if (!prev || (parsed.exact && !prev.exact) || (parsed.exact === prev.exact && parsed.depth >= prev.depth)) {
-          this.current.lastInfo = parsed;
+        if (job.kind === 'multi') {
+          if (parsed.multipv >= 1 && parsed.multipv <= job.count && parsed.pv.length > 0) {
+            const prev = job.pvInfos.get(parsed.multipv);
+            if (!prev || (parsed.exact && !prev.exact) || (parsed.exact === prev.exact && parsed.depth >= prev.depth)) {
+              job.pvInfos.set(parsed.multipv, parsed);
+            }
+          }
+        } else {
+          const prev = job.lastInfo;
+          if (!prev || (parsed.exact && !prev.exact) || (parsed.exact === prev.exact && parsed.depth >= prev.depth)) {
+            job.lastInfo = parsed;
+          }
         }
       }
     } else if (line.startsWith('bestmove ')) {
@@ -105,6 +140,25 @@ class StockfishEngine {
     if (!job) return;
     if (job.timer !== undefined) window.clearTimeout(job.timer);
     this.current = null;
+    if (job.kind === 'multi') {
+      const pvs: EngineEvaluation[] = [...job.pvInfos.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([, info]) => ({
+          fen: job.fen, depth: info.depth, bestMove: info.pv[0] ?? '',
+          pv: info.pv, nodes: info.nodes, source: 'stockfish', ...info.score,
+        }));
+      if (pvs.length > 0) {
+        if (multiCache.size >= 400) {
+          const firstKey = multiCache.keys().next().value;
+          if (firstKey) multiCache.delete(firstKey);
+        }
+        multiCache.set(job.key, pvs);
+      }
+      job.resolve(pvs);
+      this.send('setoption name MultiPV value 1');
+      this.pump();
+      return;
+    }
     const info = job.lastInfo;
     const evaluation: EngineEvaluation = info
       ? {
@@ -138,7 +192,8 @@ class StockfishEngine {
         this.stopTimer = null;
         this.finishCurrent('');
       }, 300);
-    }, Math.max(job.timeMs + 2500, 3500));
+    }, job.kind === 'multi' ? 8000 : Math.max(job.timeMs + 2500, 3500));
+    this.send(job.kind === 'multi' ? `setoption name MultiPV value ${job.count}` : 'setoption name MultiPV value 1');
     this.send(`position fen ${job.fen}`);
     // timeMs === 0 means fixed-depth search (deterministic, no wall-clock jitter);
     // a watchdog timer still guards against an unresponsive engine.
@@ -233,14 +288,30 @@ class StockfishEngine {
     const cached = cache.get(key);
     if (cached) return Promise.resolve(cached);
     return this.init().then(() => new Promise<EngineEvaluation>((resolve) => {
-      this.queue.push({ fen, key, timeMs, depth, searchMoves, resolve, lastInfo: null });
+      this.queue.push({ kind: 'single', fen, key, timeMs, depth, searchMoves, resolve, lastInfo: null });
+      this.pump();
+    }));
+  }
+
+  /** Request several best lines for the current position (deterministic fixed depth). */
+  analyzeMultiPv(fen: string, count = 3, depth = 11): Promise<EngineEvaluation[]> {
+    const key = `${fen}|mpv${count}|d${depth}`;
+    const cached = multiCache.get(key);
+    if (cached) return Promise.resolve(cached);
+    return this.init().then(() => new Promise<EngineEvaluation[]>((resolve) => {
+      // Only the most recent MultiPV request matters; keep single-PV game jobs intact.
+      this.queue = this.queue.filter((job) => job.kind !== 'multi' || job.key === key);
+      this.queue.push({ kind: 'multi', fen, key, timeMs: 0, depth, count, resolve, pvInfos: new Map() });
       this.pump();
     }));
   }
 
   /** Discard queued work and interrupt the current search (used when switching games) */
   cancel(): void {
-    for (const job of this.queue) job.resolve(fallbackEval(job.fen));
+    for (const job of this.queue) {
+      if (job.kind === 'multi') job.resolve([]);
+      else job.resolve(fallbackEval(job.fen));
+    }
     this.queue = [];
     if (this.current) {
       if (this.current.timer !== undefined) window.clearTimeout(this.current.timer);
@@ -262,6 +333,7 @@ class StockfishEngine {
 
   clearCache(): void {
     cache.clear();
+    multiCache.clear();
   }
 }
 

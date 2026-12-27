@@ -100,6 +100,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const [arrows, setArrows] = useState<{ from: string; to: string }[]>([]);
   const [highlights, setHighlights] = useState<string[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const [customPreview, setCustomPreview] = useState<{ fenBefore: string; pv: string[] } | null>(null);
   const [runTrigger, setRunTrigger] = useState(0);
   const runRef = useRef(0);
   const cancelledRef = useRef(false);
@@ -111,6 +112,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     stockfish.cancel();
     setCurrentPly(game && game.moves.length > 0 ? 1 : 0);
     setPreviewIndex(null);
+    setCustomPreview(null);
     setArrows([]);
     setHighlights([]);
     setAutoplay(false);
@@ -188,6 +190,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       setCurrentPly(nextMoves.length);
       setAutoplay(false);
       setPreviewIndex(null);
+      setCustomPreview(null);
     } catch { /* illegal user move */ }
   }, [activeGame, positions.fens, ply]);
 
@@ -196,6 +199,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const totalMoves = history.length;
   const goToPly = useCallback((ply: number) => {
     setPreviewIndex(null);
+    setCustomPreview(null);
     setCurrentPly(Math.max(0, Math.min(totalMoves, ply)));
   }, [totalMoves]);
   const selectPly = useCallback((ply: number) => {
@@ -205,7 +209,24 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
 
   const currentEval = currentPly > 0 ? evaluations[currentPly - 1] : undefined;
   const previewLine = useMemo(() => {
-    if (!currentEval?.bestMove) return [] as { fen: string; san: string; from: string; to: string }[];
+    type Step = { fen: string; san: string; from: string; to: string };
+    if (customPreview) {
+      const chess = new Chess(customPreview.fenBefore);
+      const steps: Step[] = [];
+      for (const uci of customPreview.pv.slice(0, 6)) {
+        if (uci.length < 4) break;
+        try {
+          const m = chess.move({
+            from: uci.slice(0, 2) as never,
+            to: uci.slice(2, 4) as never,
+            promotion: uci.slice(4) || undefined,
+          });
+          steps.push({ fen: chess.fen(), san: m.san, from: m.from, to: m.to });
+        } catch { break; }
+      }
+      return steps;
+    }
+    if (!currentEval?.bestMove) return [] as Step[];
     const chess = new Chess(currentEval.fenBefore);
     const tokens: string[] = [];
     if (currentEval.bestSan) tokens.push(currentEval.bestSan);
@@ -230,7 +251,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
       } catch { break; }
     }
     return steps;
-  }, [currentEval]);
+  }, [currentEval, customPreview]);
 
   useEffect(() => {
     if (!autoplay || !activeGame) return;
@@ -425,7 +446,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
                   onClick={() => setPreviewIndex((i) => Math.min(previewLine.length - 1, (i ?? 0) + 1))}
                   title={t('next')}
                 ><IconNext size={13} /></button>
-                <button type="button" className="btn sm" onClick={() => setPreviewIndex(null)}>{t('backToGame')}</button>
+                <button type="button" className="btn sm" onClick={() => { setPreviewIndex(null); setCustomPreview(null); }}>{t('backToGame')}</button>
               </span>
             </div>
           )}
@@ -519,6 +540,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
           />
           <MoveInspector
             current={currentEval}
+            fen={fen}
             currentPly={currentPly}
             engineReady={engineReady}
             analyzing={analyzing}
@@ -527,7 +549,13 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
             previewActive={previewIndex !== null}
             onToggleBestPreview={() => {
               setAutoplay(false);
+              setCustomPreview(null);
               setPreviewIndex((i) => (i === null ? 0 : null));
+            }}
+            onPreviewPv={(pv, fenBefore) => {
+              setAutoplay(false);
+              setCustomPreview({ pv, fenBefore });
+              setPreviewIndex(0);
             }}
           />
           <MoveList

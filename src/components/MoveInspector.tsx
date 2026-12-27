@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
-import type { Language, MoveEvaluation } from '@/types';
+import { useEffect, useMemo, useState } from 'react';
+import { Chess } from 'chess.js';
+import type { EngineEvaluation, Language, MoveEvaluation } from '@/types';
+import { stockfish } from '@/utils/stockfish';
 import { narrateMove } from '@/ai/narrator';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { explainMove, insightText, motifLabel, qualityInfo } from '@/utils/moveExplanations';
@@ -8,6 +10,7 @@ import { ChessPiece } from './ChessPiece';
 
 interface MoveInspectorProps {
   current?: MoveEvaluation;
+  fen: string;
   currentPly: number;
   engineReady: boolean;
   analyzing: boolean;
@@ -15,6 +18,7 @@ interface MoveInspectorProps {
   error?: string;
   previewActive: boolean;
   onToggleBestPreview: () => void;
+  onPreviewPv: (pv: string[], fenBefore: string) => void;
 }
 
 function pieceAt(fen: string, square: string): { type: 'p' | 'n' | 'b' | 'r' | 'q' | 'k'; color: 'w' | 'b' } | null {
@@ -43,6 +47,7 @@ function Chip({ children, color, className = '' }: { children: React.ReactNode; 
 
 export function MoveInspector({
   current,
+  fen,
   currentPly,
   engineReady,
   analyzing,
@@ -50,7 +55,20 @@ export function MoveInspector({
   error,
   previewActive,
   onToggleBestPreview,
+  onPreviewPv,
 }: MoveInspectorProps) {
+  const [multiPvs, setMultiPvs] = useState<EngineEvaluation[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setMultiPvs(null);
+    if (!stockfish.isReady || analyzing || error || !fen) return;
+    const timer = window.setTimeout(() => {
+      stockfish.analyzeMultiPv(fen, 3, 11).then((pvs) => {
+        if (!cancelled) setMultiPvs(pvs.length ? pvs : null);
+      }).catch(() => { if (!cancelled) setMultiPvs(null); });
+    }, 120);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [fen, analyzing, error]);
   const { language, t } = useLanguage();
   const info = current ? qualityInfo(current.quality, language) : null;
   const motifRaw = current ? motifLabel(current.motifKey, language) : '';
@@ -207,6 +225,47 @@ export function MoveInspector({
               <div className="flex items-start gap-2 text-[11px]" style={{ color: 'var(--muted)' }}>
                 <span className="mono shrink-0 font-semibold" style={{ color: 'var(--accent)' }}>PV</span>
                 <span className="mono leading-relaxed break-words">{current.pvSan}</span>
+              </div>
+            )}
+
+            {/* MultiPV: alternative best lines for the current position */}
+            {multiPvs && multiPvs.length > 0 && (
+              <div className="pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-[10px] font-bold" style={{ color: 'var(--muted)' }}>{t('multiPv')}</span>
+                  <span className="text-[10px]" style={{ color: 'var(--muted)' }}>{t('multiPvHint')}</span>
+                </div>
+                <div className="space-y-1" data-testid="multipv-list">
+                  {multiPvs.map((pvEval, idx) => {
+                    const first = pvEval.pv[0] ?? '';
+                    let san = first;
+                    try {
+                      san = new Chess(fen).move({
+                        from: first.slice(0, 2) as never,
+                        to: first.slice(2, 4) as never,
+                        promotion: first.slice(4) || undefined,
+                      }).san;
+                    } catch { /* keep UCI fallback */ }
+                    return (
+                      <button
+                        key={`${idx}-${first}`}
+                        type="button"
+                        onClick={() => onPreviewPv(pvEval.pv, fen)}
+                        className="w-full flex items-center gap-2 px-2 py-1 rounded-md text-[11px] text-left"
+                        style={{ background: 'var(--surface-2)' }}
+                      >
+                        <span className="mono text-[10px] shrink-0" style={{ color: 'var(--muted)' }}>#{idx + 1}</span>
+                        <b className="mono shrink-0">{san}</b>
+                        <span className="mono text-[10px] shrink-0" style={{ color: 'var(--accent)' }}>
+                          {scoreToText(pvEval, language)}
+                        </span>
+                        <span className="mono text-[10px] truncate ml-auto" style={{ color: 'var(--muted)' }}>
+                          {pvEval.pv.slice(0, 5).join(' ')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

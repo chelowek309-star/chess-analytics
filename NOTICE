@@ -1,4 +1,4 @@
-Chess Analytics — Third-Party Notices (v2.0.0-beta.1)
+Chess Analytics — Third-Party Notices (v2.0.5)
 =============================================
 
 This project is distributed under the GNU General Public License v3.0 only
@@ -49,14 +49,16 @@ public PGN collections in mcostalba/chess_db: "famous_games.pgn",
 "europe_echecs.pgn", "human_computer.pgn", "GM_games.pgn", "hartwig.pgn",
 "electronic_campfire.pgn" and "schiller.pgn". These collections gather
 historical games with annotations by various chess authors and editors.
-An additional 1567 games from the remaining public PGN files in mcostalba/chess_db
-("middleg.pgn", "perle.pgn", "europe_echecs.pgn", "human_computer.pgn",
-"GM_games.pgn", "hartwig.pgn", "electronic_campfire.pgn", "schiller.pgn",
-"chessdoctor.pgn", "d00_chess_informant.pgn", "hayes.pgn", "moscow64.pgn",
-"pon_korch.pgn", "romero.pgn", "russian_chess.pgn", "scarborough_2001.pgn",
-"scca.pgn", "semicomm.pgn", "ambiguous.pgn", "exeter_lessons_from_tal.pgn",
-"newyork1924.pgn", "immortal_games.pgn", "polgar.pgn", "great_masters.pgn",
-"kramnik.pgn") are stored gzip-compressed in src/data/compressedGames.ts and
-decoded on demand. In total the catalog holds 2478 authentic games with ~14,900
-annotations. The remaining 2089 catalog games are deterministically
+An additional 1513 games (after deduplication and removal of anonymous
+placeholder entries such as "W1"/"B1" or "?") from the 26 public PGN files in
+mcostalba/chess_db — "famous_games.pgn", "newyork1924.pgn", "immortal_games.pgn",
+"kramnik.pgn", "polgar.pgn", "great_masters.pgn",
+"exeter_lessons_from_tal.pgn", "middleg.pgn", "perle.pgn", "europe_echecs.pgn",
+"human_computer.pgn", "GM_games.pgn", "hartwig.pgn", "electronic_campfire.pgn",
+"schiller.pgn", "chessdoctor.pgn", "d00_chess_informant.pgn", "hayes.pgn",
+"moscow64.pgn", "pon_korch.pgn", "romero.pgn", "russian_chess.pgn",
+"scarborough_2001.pgn", "scca.pgn", "semicomm.pgn", "ambiguous.pgn" — are
+stored gzip-compressed in src/data/compressedGames.ts and decoded on demand.
+In total the catalog holds 2424 authentic games with ~14,500 annotations.
+The remaining 2089 catalog games are deterministically
 generated from standard opening theory sequences using chess.js.

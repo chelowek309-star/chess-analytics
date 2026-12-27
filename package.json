@@ -1,7 +1,7 @@
 {
   "name": "chess-analytics",
   "private": true,
-  "version": "2.0.0-beta.1",
+  "version": "2.0.5",
   "description": "Offline chess analyzer: 4567 games (2478 real), own AI analysis layer, compressed PGN archive, FEN editor, embedded Stockfish WASM",
   "license": "GPL-3.0-only",
   "type": "module",
