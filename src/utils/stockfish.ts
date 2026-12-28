@@ -192,7 +192,7 @@ class StockfishEngine {
         this.stopTimer = null;
         this.finishCurrent('');
       }, 300);
-    }, job.kind === 'multi' ? 8000 : Math.max(job.timeMs + 2500, 3500));
+    }, job.kind === 'multi' ? 16000 : Math.max(job.timeMs + 2500, 3500));
     this.send(job.kind === 'multi' ? `setoption name MultiPV value ${job.count}` : 'setoption name MultiPV value 1');
     this.send(`position fen ${job.fen}`);
     // timeMs === 0 means fixed-depth search (deterministic, no wall-clock jitter);

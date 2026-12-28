@@ -1,8 +1,8 @@
 {
   "name": "chess-analytics",
   "private": true,
-  "version": "2.0.5",
-  "description": "Offline chess analyzer: 4567 games (2478 real), own AI analysis layer, compressed PGN archive, FEN editor, embedded Stockfish WASM",
+  "version": "2.0.9",
+  "description": "Offline chess analyzer: 4513 games (2424 real), deep local AI analyst, compressed PGN archive, interactive board, embedded Stockfish WASM",
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": {
@@ -12,8 +12,9 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
-    "verify": "npm run typecheck && npm run build",
-    "preview": "vite preview"
+    "verify": "npm run typecheck && npm run ai:check && npm run build",
+    "preview": "vite preview",
+    "ai:check": "node scripts/ai-check.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

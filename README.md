@@ -3,7 +3,7 @@
 Веб-приложение для анализа шахматных партий великих гроссмейстеров с визуальной оценкой каждого хода и возможностью загрузки собственных партий.
 
 ![Chess Analytics](https://img.shields.io/badge/Chess-Analytics-blue?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHRleHQgeD0iNCIgeT0iMjAiIGZvbnQtc2l6ZT0iMjAiPuKZmjwvdGV4dD48L3N2Zz4=)
-![Version](https://img.shields.io/badge/version-v2.0.5-brightgreen)
+![Version](https://img.shields.io/badge/version-v2.0.9-brightgreen)
 ![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)
 ![Offline](https://img.shields.io/badge/offline-Stockfish%20WASM-purple)
 ![Node](https://img.shields.io/badge/node-%3E%3D20.19-326932)
@@ -14,9 +14,9 @@
 
 ### Вариант 1: Готовый файл из релиза (без установки)
 
-В [Releases](../../releases) на GitHub лежит самодостаточный файл `ChessAnalytics-v2.0.5.html` (и его `.sha256`) — все стили, скрипты и движок Stockfish WASM встроены в него.
+В [Releases](../../releases) на GitHub лежит самодостаточный файл `ChessAnalytics-v2.0.9.html` (и его `.sha256`) — все стили, скрипты и движок Stockfish WASM встроены в него.
 
-1. Скачайте **`ChessAnalytics-v2.0.5.html`** из релиза v2.0.5
+1. Скачайте **`ChessAnalytics-v2.0.9.html`** из релиза v2.0.9
 2. Откройте файл в любом браузере (Chrome, Firefox, Edge, Safari)
 3. Готово: сайт и анализ работают без сервера и без интернета
 
@@ -40,8 +40,8 @@ npm run dev         # http://localhost:5173
 ```bash
 npm ci
 npm run verify
-cp dist/index.html ChessAnalytics-v2.0.5.html
-sha256sum ChessAnalytics-v2.0.5.html > ChessAnalytics-v2.0.5.html.sha256
+cp dist/index.html ChessAnalytics-v2.0.9.html
+sha256sum ChessAnalytics-v2.0.9.html > ChessAnalytics-v2.0.9.html.sha256
 git tag -a v1.2.3 -m "Release v1.2.3"
 git push --follow-tags
 ```
@@ -55,6 +55,7 @@ Push тега `v*` автоматически запускает workflow `.gith
 ### 🏆 Каталог партий (3000)
 - **2424 партий реальных шахматистов** с **~14 500 оригинальными аннотациями**: 911 партия загружается сразу, ещё **1513 партий** лежат в встроенном gz-архиве (`compressedGames.ts`, распаковка `fflate` по требованию) — 26 файлов коллекции `mcostalba/chess_db`. Имена и турниры локализуются словарём и детерминированной транслитерацией.
 - **2089 сгенерированных** с реальными дебютными последовательностями из 25 дебютных систем. Каталог — **4513 партий**, виртуализированный список (в DOM только видимые строки).
+- **ИИ-аналитик (вкладки «Глубокий разбор / Тактика / Позиция»)**: глубокий разбор d13 с MultiPV 3 по кнопке (3 линии, главное продолжение, ответ соперника, сравнение сыгранного хода с лучшим и конкретная опровергающая линия); верификация тактики через **SEE** (статический размен), поиск матов в один ход и угроз при передаче хода; объяснимая модель позиции (пешечная структура, щит короля, подвижность, пары слонов, аванпосты, активность короля в эндшпиле). Всё детерминировано и локально, без LLM/API.
 - Удобный каталог: вкладки «Все / Классика / Загруженные / Мои», быстрые фильтры результата, поиск, сортировка (по году, длине, дебюту), бесконечная прокрутка, кнопка «Случайная партия» и отметка открытой партии
 
 ### 🔍 Система фильтров
@@ -151,6 +152,7 @@ src/
 │   ├── AuthModal.tsx          # Вход / регистрация
 │   ├── Header.tsx             # Шапка сайта
 │   ├── UserMenu.tsx           # Меню пользователя
+│   ├── AiAnalystPanel.tsx     # Вкладки «ИИ-аналитик»: Глубокий разбор / Тактика / Позиция
 │   ├── LanguageSwitcher.tsx   # Переключатель языка
 │   └── ThemeSwitcher.tsx      # Переключатель темы
 │
@@ -164,6 +166,10 @@ src/
 │   ├── motifs.ts              # Тактические мотивы (вилка, связка, протыкание, жертва)
 │   ├── planner.ts             # Позиционный план сторон
 │   ├── narrator.ts            # Связный разбор хода RU/EN
+│   ├── see.ts                 # Рекурсивный SEE и оценка взятий
+│   ├── evaluation.ts          # Объяснимая модель факторов позиции
+│   ├── tactics.ts             # Верификация тактики, матов и угроз
+│   ├── deepAnalysis.ts        # Глубокий разбор d13 / MultiPV 3 по требованию
 │   └── review.ts              # Game Review по фазам и ключевым моментам
 ├── i18n/
 │   ├── translations.ts        # Словарь RU/EN
@@ -185,7 +191,7 @@ src/
     ├── tactics.ts             # Тактический разбор (захваты, вилки, связки, SEE)
     ├── moveExplanations.ts    # Локализованные объяснения ходов
     ├── pgnParser.ts           # Парсер и экспорт PGN
-    ├── stockfish.ts           # Web Worker Stockfish UCI + очередь запросов и MultiPV
+    ├── stockfish.ts           # Web Worker Stockfish UCI + очередь, MultiPV и глубокий d13
     └── stockfishWasm.ts       # Встроенный WASM-бинарник Stockfish (base64)
 ```
 

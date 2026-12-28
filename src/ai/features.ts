@@ -169,7 +169,13 @@ function sideFeatures(chess: Chess, color: 'w' | 'b'): SideFeatures {
     }
   }
 
-  const mobility = chess.moves({ verbose: true }).filter((m) => m.color === color).length;
+  let mobility = 0;
+  try {
+    const probe = chess.turn() === color
+      ? chess
+      : new Chess(chess.fen().replace(/ (w|b) /, ` ${color} `));
+    mobility = probe.moves({ verbose: true }).length;
+  } catch { mobility = 0; }
 
   return {
     material: count('p') + 3 * count('n') + 3 * count('b') + 5 * count('r') + 9 * count('q'),
@@ -185,12 +191,13 @@ export function extractFeatures(fen: string, ply = 0): PositionFeatures {
   const chess = new Chess(fen);
   const white = sideFeatures(chess, 'w');
   const black = sideFeatures(chess, 'b');
-  const nonPawnMaterial = white.knights + white.bishops + white.rooks + white.queens +
-    black.knights + black.bishops + black.rooks + black.queens;
-  const phaseIndex = Math.max(0, Math.min(1, (24 - nonPawnMaterial) / 24));
-  const phase: GamePhase = ply < 10 && nonPawnMaterial >= 20
+  // Piece-value based phase: 40 = full non-pawn material, 0 = pure king + pawns.
+  const nonPawnMaterial = (white.knights + black.knights) * 3 + (white.bishops + black.bishops) * 3 +
+    (white.rooks + black.rooks) * 5 + (white.queens + black.queens) * 9;
+  const phaseIndex = Math.max(0, Math.min(1, (40 - nonPawnMaterial) / 40));
+  const phase: GamePhase = ply < 10 && nonPawnMaterial >= 34
     ? 'opening'
-    : (nonPawnMaterial <= 10 || phaseIndex > 0.72 ? 'endgame' : 'middlegame');
+    : (nonPawnMaterial <= 13 || phaseIndex > 0.72 ? 'endgame' : 'middlegame');
 
   let centerControl = 0;
   for (const sq of CENTER) {

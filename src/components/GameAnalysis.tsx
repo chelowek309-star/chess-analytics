@@ -10,6 +10,7 @@ import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
 import { GameReport } from './GameReport';
 import { ReviewSummary } from './ReviewSummary';
+import { AiAnalystPanel } from './AiAnalystPanel';
 import { MoveInspector } from './MoveInspector';
 import { QualityTable } from './QualityTable';
 import { analyzeGame, accuracyFromEvaluations } from '@/utils/chess';
@@ -101,6 +102,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
   const [highlights, setHighlights] = useState<string[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [customPreview, setCustomPreview] = useState<{ fenBefore: string; pv: string[] } | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const [runTrigger, setRunTrigger] = useState(0);
   const runRef = useRef(0);
   const cancelledRef = useRef(false);
@@ -410,6 +412,12 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
           {saved && <span className="btn sm active !cursor-default">{t('savedGames')}</span>}
           <button
             type="button"
+            className={`btn ghost sm${aiOpen ? ' active' : ''}`}
+            onClick={() => setAiOpen((v) => !v)}
+            data-testid="ai-analyst-toggle"
+          >{t('aiAnalyst')}</button>
+          <button
+            type="button"
             className={`btn ghost sm${showBestArrow ? ' active' : ''}`}
             onClick={() => setShowBestArrow((v) => !v)}
             title={t('showBestArrow')}
@@ -558,6 +566,19 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
               setPreviewIndex(0);
             }}
           />
+          {aiOpen && (
+            <AiAnalystPanel
+              fen={fen}
+              currentEval={currentEval}
+              analyzing={analyzing}
+              onPreviewPv={(pv, fenBefore) => {
+                setAutoplay(false);
+                setCustomPreview({ pv, fenBefore });
+                setPreviewIndex(0);
+              }}
+              onClose={() => setAiOpen(false)}
+            />
+          )}
           <MoveList
             moves={history.map((h) => h.san)}
             evaluations={evaluations}
