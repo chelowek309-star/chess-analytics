@@ -335,7 +335,7 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
     );
   }
 
-  const title = language === 'ru' ? activeGame.titleRu : activeGame.titleEn;
+  const title = language === 'ru' ? activeGame.titleRu : language === 'uk' ? (activeGame.titleRu || activeGame.titleEn) : activeGame.titleEn;
   const whiteName = localizePlayer(activeGame.white, language);
   const blackName = localizePlayer(activeGame.black, language);
   const openingName = localizeOpening(activeGame.opening, language);
@@ -570,7 +570,11 @@ export function GameAnalysis({ game, onOpenCatalog, onOpenUpload }: GameAnalysis
             <AiAnalystPanel
               fen={fen}
               currentEval={currentEval}
+              evaluations={evaluations}
+              whitePlayer={activeGame.white}
+              blackPlayer={activeGame.black}
               analyzing={analyzing}
+              engineReady={engineReady}
               onPreviewPv={(pv, fenBefore) => {
                 setAutoplay(false);
                 setCustomPreview({ pv, fenBefore });

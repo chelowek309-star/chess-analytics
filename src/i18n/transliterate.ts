@@ -17,7 +17,28 @@ const LETTERS: Record<string, string> = {
   ý: 'й', ÿ: 'й', ñ: 'нь', ç: 'ц', š: 'ш', ž: 'ж', č: 'ч', ł: 'л',
 };
 
-function transcribeWord(word: string): string {
+interface TranslitTable {
+  digraphs: Record<string, string>;
+  letters: Record<string, string>;
+  skiFrom: string;
+  skiTo: string;
+  tskiFrom: string;
+  tskiTo: string;
+}
+
+const RU_TABLE: TranslitTable = {
+  digraphs: DIGRAPHS, letters: LETTERS,
+  skiFrom: 'ски', skiTo: 'ский', tskiFrom: 'цки', tskiTo: 'цкий',
+};
+
+/** Ukrainian Cyrillic adaptation: і/ї where Russian has и, е where Russian has ё/э. */
+const UK_TABLE: TranslitTable = {
+  digraphs: { ...DIGRAPHS, oe: 'е', ae: 'е', ie: 'іе' },
+  letters: { ...LETTERS, i: 'і', 'ï': 'ї', 'ë': 'е', 'ö': 'е', 'ø': 'е', 'œ': 'е' },
+  skiFrom: 'скі', skiTo: 'ський', tskiFrom: 'цкі', tskiTo: 'цький',
+};
+
+function transcribeWord(word: string, table: TranslitTable): string {
   const lower = word.toLowerCase();
   const upper = word === word.toUpperCase() && word.length > 1;
   const cap = word[0] === word[0].toUpperCase() && word[0] !== word[0].toLowerCase();
@@ -25,15 +46,15 @@ function transcribeWord(word: string): string {
   for (let i = 0; i < lower.length; i++) {
     const tri = lower.slice(i, i + 3);
     const bi = lower.slice(i, i + 2);
-    if (DIGRAPHS[tri]) { out += DIGRAPHS[tri]; i += 2; continue; }
-    if (DIGRAPHS[bi]) { out += DIGRAPHS[bi]; i += 1; continue; }
-    out += LETTERS[lower[i]] ?? lower[i];
+    if (table.digraphs[tri]) { out += table.digraphs[tri]; i += 2; continue; }
+    if (table.digraphs[bi]) { out += table.digraphs[bi]; i += 1; continue; }
+    out += table.letters[lower[i]] ?? lower[i];
   }
-  // Common East-European surname endings read more naturally in Russian.
+  // Common East-European surname endings read more naturally in Cyrillic.
   if (cap && !upper) {
-    if (out.endsWith('ски')) return out.slice(0, -3) + 'ский';
-    if (out.endsWith('цки')) return out.slice(0, -3) + 'цкий';
-    if (out.endsWith('ов')) return out; // already Russian-looking
+    if (out.endsWith(table.skiFrom)) return out.slice(0, -table.skiFrom.length) + table.skiTo;
+    if (out.endsWith(table.tskiFrom)) return out.slice(0, -table.tskiFrom.length) + table.tskiTo;
+    if (out.endsWith('ов')) return out; // already Slavic-looking
   }
   if (upper) return out.toUpperCase();
   if (cap) return out.charAt(0).toUpperCase() + out.slice(1);
@@ -42,5 +63,10 @@ function transcribeWord(word: string): string {
 
 export function transliterateRu(value: string): string {
   if (!/[A-Za-zÀ-ÿ]/.test(value)) return value;
-  return value.replace(/[A-Za-zÀ-ÿßŒœÆæ]+/g, (word) => transcribeWord(word));
+  return value.replace(/[A-Za-zÀ-ÿßŒœÆæ]+/g, (word) => transcribeWord(word, RU_TABLE));
+}
+
+export function transliterateUk(value: string): string {
+  if (!/[A-Za-zÀ-ÿ]/.test(value)) return value;
+  return value.replace(/[A-Za-zÀ-ÿßŒœÆæ]+/g, (word) => transcribeWord(word, UK_TABLE));
 }

@@ -1,5 +1,5 @@
 import { Chess, type Square, type Move } from 'chess.js';
-import type { EngineScore } from '@/types';
+import type { EngineScore, Language } from '@/types';
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -83,7 +83,7 @@ export function scoreToWhitePerspective(scoreCp: number, turn: 'w' | 'b'): Engin
   return { cp: scoreCp * sign };
 }
 
-export function scoreToText(score: EngineScore, _language: 'ru' | 'en'): string {
+export function scoreToText(score: EngineScore, _language: Language): string {
   if (score.mate !== undefined) {
     const sign = score.mate > 0 ? '+' : '-';
     return `${sign}M${Math.abs(score.mate)}`;

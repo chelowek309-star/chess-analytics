@@ -2,6 +2,7 @@ import type React from 'react';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { Language } from '@/types';
 import { translations, type TKey } from '@/i18n/translations';
+import { detectLanguage, isLanguage } from '@/i18n/detect';
 
 interface LanguageContextValue {
   language: Language;
@@ -14,7 +15,9 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => {
     const saved = localStorage.getItem('chess-analytics-lang');
-    return saved === 'en' ? 'en' : 'ru';
+    if (isLanguage(saved)) return saved;
+    const nav = typeof navigator !== 'undefined' ? navigator.languages : undefined;
+    return detectLanguage(nav);
   });
   useEffect(() => {
     localStorage.setItem('chess-analytics-lang', language);
@@ -23,7 +26,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<LanguageContextValue>(() => ({
     language,
     setLanguage: setLanguageState,
-    t: (key) => translations[language][key] ?? key,
+    t: (key) => translations[language][key] ?? translations.en[key] ?? key,
   }), [language]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

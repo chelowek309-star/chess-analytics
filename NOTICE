@@ -1,4 +1,4 @@
-Chess Analytics — Third-Party Notices (v2.0.9)
+Chess Analytics — Third-Party Notices (v2.5.0)
 =============================================
 
 This project is distributed under the GNU General Public License v3.0 only
@@ -59,6 +59,17 @@ mcostalba/chess_db — "famous_games.pgn", "newyork1924.pgn", "immortal_games.pg
 "moscow64.pgn", "pon_korch.pgn", "romero.pgn", "russian_chess.pgn",
 "scarborough_2001.pgn", "scca.pgn", "semicomm.pgn", "ambiguous.pgn" — are
 stored gzip-compressed in src/data/compressedGames.ts and decoded on demand.
-In total the catalog holds 2424 authentic games with ~14,500 annotations.
+A further 6000 games (world championships, Candidates and Interzonals,
+Tata Steel, Norway Chess and other major tournament files, 1886-2024) were
+added in v2.5.0 from the public PGN collections at PGN Mentor
+(https://www.pgnmentor.com/files.html), validated with chess.js,
+de-duplicated against the existing catalog and stored in the same compressed
+archive (1513 + 6000 ingested = 7513; the v2.5.0 catalog cleanup then removed
+180 duplicate copies of seed games, 59 truncated games, 9 prefix-truncated
+copies and 2 corrupt records). A further 2200 games (1990-2024: world
+championship matches, Candidates, Olympiads and major tournaments) were
+added in the same v2.5.0 pass, leaving 9470 compressed games, with
+attribution to PGN Mentor as the compilation source.
+In total the catalog holds 10370 authentic games with ~13,100 annotations.
 The remaining 2089 catalog games are deterministically
 generated from standard opening theory sequences using chess.js.

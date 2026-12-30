@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { MoveEvaluation } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { buildGameReview, momentKindLabel, phaseLabel } from '@/ai/review';
+import { analyzeCurrentGame } from '@/ai/learning';
 
 interface ReviewSummaryProps {
   evaluations: MoveEvaluation[];
@@ -17,6 +18,7 @@ export function ReviewSummary({ evaluations, totalMoves, whiteName, blackName, o
     () => buildGameReview(evaluations, language, totalMoves),
     [evaluations, language, totalMoves],
   );
+  const learned = useMemo(() => analyzeCurrentGame(evaluations), [evaluations]);
 
   if (evaluations.length === 0) return null;
 
@@ -67,6 +69,16 @@ export function ReviewSummary({ evaluations, totalMoves, whiteName, blackName, o
                 </span>
               </span>
             ))}
+          </div>
+        )}
+
+        {/* Catalog-learned phase pattern */}
+        {learned.moves > 0 && (learned.worstPhase.w || learned.worstPhase.b) && (
+          <div className="text-[11px]" style={{ color: 'var(--muted)' }} data-testid="review-learned">
+            <b style={{ color: 'var(--text)' }}>{t('reviewWeakPhase')}:</b>{' '}
+            {t('white')} — {learned.worstPhase.w ? phaseLabel(learned.worstPhase.w, language) : '—'}
+            {' · '}
+            {t('black')} — {learned.worstPhase.b ? phaseLabel(learned.worstPhase.b, language) : '—'}
           </div>
         )}
 

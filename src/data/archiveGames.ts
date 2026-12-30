@@ -4,13 +4,7 @@
 import type { CuratedGameSeed } from './curatedGames';
 
 export const ARCHIVE_GAME_SEEDS: CuratedGameSeed[] = [
-  {
-    id: "arch-1", white: "Thomas Hartwig", black: "Sachin Singhal", result: "0-1",
-    year: 2002, tournament: "Catonsville Action · 2", round: "?", eco: "B17",
-    moves: ["Nc3", "d5", "e4", "dxe4", "d4", "Nd7", "Bc4", "Ngf6", "Nf3", "b6", "Qd3", "Bb7", "Be3", "Nd5", "Qe2"],
-    comments: {1: "Wow. it feels like a whole lifetime since I was last updating my site. Since the last game was from the Pan-Ams, I suppose it was actually just a few months. Anyway, I had lost energy for it for a while, and didn't see any point in putti…", 2: "This already bodes badly for my mental state. The point is I didn't play 1. e4 because my opponent does really well with the Caro-Kann. However, this just allows him to reach a Caro anyway and only if he wants to! There were better offbe…", 4: "I realized the problem, but the only other move is 2. d4 which I didn't like either...", 5: "is not ridiculous and I once lost a game against it which made quite an impression. The thing is that the bishop goes to c4 and now d7-d5 is not possible. {is basically what white dreams of in this line. ) 3. Nxe4 c6 $5 {He makes no atte…", 8: "I was still trying to diverge from some earlier games with 5. Ng5, in which I got nothing from the opening. However the problem is that I hardly knew anything about this move.", 10: "The knight's journey has already been quite remarkable!", 12: "I basically intended to play Be3 and castle queenside, but also hoped that he would spend some time and energy worrying about 12. Bxe6. In fact he played the next two moves instantly, which turned out to be OK but seems a bit risky... I …", 14: "is good for black. The problem is that a few moves ago the d-file was full of pieces, so this was not that easy to see. What black plays in the game is not energetic enough to follow after 15...Nf4. After all, from a strategical point of…"},
-  },
-  {
+    {
     id: "arch-2", white: "Dmitry Gurevich", black: "Eric Schiller", result: "0-1",
     year: 1993, tournament: "Oak Brook", round: "?", eco: "A90",
     moves: ["d4", "d5", "c4", "e6", "Nf3", "c6", "Nbd2", "Qe7", "Qc2", "Nd7", "Ne4", "g5", "Ne5", "h5", "h4", "g4", "f3"],
@@ -198,7 +192,7 @@ export const ARCHIVE_GAME_SEEDS: CuratedGameSeed[] = [
   },
   {
     id: "arch-33", white: "Steiner", black: "Eliskases", result: "1-0",
-    year: 1952, tournament: "03", round: "?", eco: "E81",
+    year: 1952, tournament: "", round: "?", eco: "E81",
     moves: ["d4", "Nf6", "c4", "g6", "Nc3", "Bg7", "e4", "O-O", "f3", "d6", "Bg5", "h6", "Be3", "e5", "Nge2", "c6", "Qd2", "Kh7", "O-O-O", "Nbd7", "g4", "Qa5", "h4", "Bh8", "Kb1", "Nb6", "Nc1", "Nxc4", "Bxc4", "Rb8", "Ka1", "Qb6", "Nb5", "h5"],
     comments: {1: "Various open files", 21: "Positions with one King castled Queenside and the other castled Kingside, set the players special problems. both sides feel constrained to attack vigorously, since passive play by either side will allow the opponent's attack to gather mo…", 24: "White might not find it easy to complete the opening of the file ) 12... b5 13. g5 13... Nh5 $1 {White achives his aim in full, but will have to be content with a half-open file", 25: "Now we can draw up a provisional balance sheet. White has won a pawn - not as yet a very important pawn - and has succeeded in half opening the g-file. Black's g-pawn and the Knight at h5, however, block any further progress in this sect…", 30: "With these last few moves Black has made distinct progress. The b-file is an even better file for attacking the White King, and his dark squared Bishop is now a powerful reinforcement. Ohwever, the sequel will show that there is more to …", 31: "To prevent White from Nd5", 32: "White forces open the g-file and suddenly the Ph6 becomes a major element in the game", 33: "White Rooks have found each other, and this fact coupled with the gain of a second pawn, means that the rest is no more than a question of technique"},
   },
@@ -888,7 +882,7 @@ export const ARCHIVE_GAME_SEEDS: CuratedGameSeed[] = [
   },
   {
     id: "arch-148", white: "Blau", black: "Keres", result: "0-1",
-    year: 1959, tournament: "01", round: "?", eco: "C85",
+    year: 1959, tournament: "", round: "?", eco: "C85",
     moves: ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Bxc6", "dxc6", "Qe1", "Be6", "d3", "Nd7", "b3", "c5", "Bb2", "f6", "Nbd2", "O-O", "Qe3", "Nb8", "Rfd1", "Nc6", "c3", "Qe8", "Rac1", "Rd8", "Nf1", "a5", "a4", "Ra8", "c4", "Nd4", "h3", "g6", "Bxd4", "cxd4", "Qe2", "c5", "g3", "Qc8", "Re1", "Kg7", "Rc2", "b5", "cxb5", "Bxb3", "Ra2", "g5", "h4", "Qb7", "Qd1", "gxh4", "gxh4", "f5"],
     comments: {25: "The Knight is heading for d4 via c6. At d4 it may be exchanged, in which case Black dissolves his doubled pawns by the recapture; or if it is driven back by c3 the White d-pawn is left weakened", 32: "So, one way or another it seems best for White to continue maneuvering ) 16... Rf7 17. Ng3 Bf8 18. Rd2 {White gives up his last good chance to play d4", 33: "Now that the d-pawn has been definitely relegated to the status of backward pawn it is a weakness. Black therefore loses no time in seeking to create a second weakness in White's position", 36: "Not an easy decision, but White had only unpleasant choices here", 42: "Now the game acquires a new aspect and Black begins to maneuver in earnest against the enemy weak points", 44: "In order to play Pf4 later, but he is never able to get it in", 46: "Again restraining ... Pf5", 48: "both players overlook the win of the exchange ) 40. Qg2 {Up until now White's defensive lines have held under heavy pressure. All the same he has had to concede terrain, and his pieces have been forced back all along the line. In the clo…"},
   },

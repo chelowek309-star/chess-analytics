@@ -272,7 +272,7 @@ export function MoveInspector({
         ) : (
           <div className="text-[12px]" style={{ color: 'var(--muted)' }}>
             {currentPly === 0
-              ? (language === 'ru' ? 'Начальная позиция — выберите ход для разбора' : 'Starting position — select a move to inspect')
+              ? t('startPositionHint')
               : `${t('engineLoading')}…`}
           </div>
         )}
@@ -283,10 +283,27 @@ export function MoveInspector({
 
 function bestMoveReasonFallback(evaluation: MoveEvaluation, language: Language): string {
   const p = evaluation.bestReasonParams ?? {};
-  const piece = language === 'ru'
-    ? ({ p: 'пешку', n: 'коня', b: 'слона', r: 'ладью', q: 'ферзя', k: 'короля' }[String(p.piece)] ?? 'фигуру')
-    : (String(p.piece) || 'piece');
-  return language === 'ru'
-    ? `Лучший ход: ${piece} на ${String(p.square ?? '')}`
-    : `Best move: ${piece} to ${String(p.square ?? '')}`;
+  const square = String(p.square ?? '');
+  const key = String(p.piece ?? '');
+  if (language === 'ru') {
+    const RU_ACC: Record<string, string> = { p: 'пешку', n: 'коня', b: 'слона', r: 'ладью', q: 'ферзя', k: 'короля' };
+    return `Лучший ход: ${RU_ACC[key] ?? 'фигуру'} на ${square}`;
+  }
+  if (language === 'en') {
+    return `Best move: ${key || 'piece'} to ${square}`;
+  }
+  const ACC: Record<string, Record<string, string>> = {
+    uk: { p: 'пішку', n: 'коня', b: 'слона', r: 'туру', q: 'ферзя', k: 'короля' },
+    de: { p: 'den Bauern', n: 'den Springer', b: 'den Läufer', r: 'den Turm', q: 'die Dame', k: 'den König' },
+    es: { p: 'al peón', n: 'al caballo', b: 'al alfil', r: 'a la torre', q: 'a la dama', k: 'al rey' },
+    fr: { p: 'le pion', n: 'le cavalier', b: 'le fou', r: 'la tour', q: 'la dame', k: 'le roi' },
+  };
+  const FALLBACK: Record<string, { piece: string; render: (piece: string) => string }> = {
+    uk: { piece: 'фігуру', render: (piece) => `Найкращий хід: ${piece} на ${square}` },
+    de: { piece: 'die Figur', render: (piece) => `Bester Zug: ${piece} nach ${square}` },
+    es: { piece: 'la pieza', render: (piece) => `Mejor jugada: ${piece} a ${square}` },
+    fr: { piece: 'la pièce', render: (piece) => `Meilleur coup : ${piece} en ${square}` },
+  };
+  const fb = FALLBACK[language];
+  return fb.render(ACC[language][key] ?? fb.piece);
 }

@@ -12,7 +12,7 @@ interface GameCardProps {
 
 function GameCardImpl({ entry, index, active, onSelect }: GameCardProps) {
   const { language, t } = useLanguage();
-  const title = language === 'ru' ? entry.titleRu : entry.titleEn;
+  const title = language === 'ru' ? entry.titleRu : language === 'uk' ? (entry.titleRu || entry.titleEn) : entry.titleEn;
   const white = localizePlayer(entry.white, language);
   const black = localizePlayer(entry.black, language);
   const opening = localizeOpening(entry.opening, language);
@@ -44,7 +44,7 @@ function GameCardImpl({ entry, index, active, onSelect }: GameCardProps) {
           {white} <span style={{ color: 'var(--muted)' }}>–</span> {black}
           {active && (
             <span className="ml-2 text-[10px] font-bold pill px-1.5 py-0.5" style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}>
-              {language === 'ru' ? 'открыта' : 'open'}
+              {t('gameOpen')}
             </span>
           )}
         </span>

@@ -1,5 +1,5 @@
 import type { Language } from '@/types';
-import { transliterateRu } from './transliterate';
+import { transliterateRu, transliterateUk } from './transliterate';
 
 /** Russian names for opening lines used in the catalog and detected from PGN. */
 const OPENING_RU: Record<string, string> = {
@@ -39,6 +39,8 @@ const OPENING_RU: Record<string, string> = {
   "Alekhine's Defense": 'Защита Алехина',
   'Benoni Defense': 'Защита Бенони',
   'Dutch Defense': 'Голландская защита',
+  'Nimzowitsch-Larsen Attack': 'Атака Нимцовича–Ларсена',
+  'Benko Gambit': 'Гамбит Бенко',
   'Philidor Defense': 'Защита Филидора',
   "Bird's Opening": 'Дебют Бёрда',
   "Queen's Pawn Game": 'Ферзевый дебют',
@@ -1121,17 +1123,304 @@ const TOURNAMENT_RU: Record<string, string> = {
   "match": "Матч",
 };
 
+
+/** Ukrainian names for opening lines. */
+const OPENING_UK: Record<string, string> = {
+  'Sicilian Defense: Najdorf': 'Сициліанський захист: варіант Найдорфа',
+  'Sicilian Defense: Najdorf Variation': 'Сициліанський захист: варіант Найдорфа',
+  'Sicilian Defense: Open': 'Сициліанський захист: відкритий варіант',
+  'Sicilian Defense': 'Сициліанський захист',
+  'Ruy Lopez: Morphy Defense': 'Іспанська партія: захист Морфі',
+  'Ruy Lopez: Steinitz Defense': 'Іспанська партія: захист Штейніца',
+  'Ruy Lopez': 'Іспанська партія',
+  'Evans Gambit': 'Гамбіт Еванса',
+  'Italian Game: Giuoco Piano': 'Італійська партія: тиха гра',
+  'Italian Game': 'Італійська партія',
+  "King's Gambit Accepted": 'Королівський гамбіт: прийнятий',
+  "King's Gambit": 'Королівський гамбіт',
+  'French Defense: Classical': 'Французький захист: класичний варіант',
+  'French Defense': 'Французький захист',
+  'Caro-Kann Defense: Classical': 'Захист Каро-Канн: класичний варіант',
+  'Caro-Kann Defense': 'Захист Каро-Канн',
+  "Queen's Gambit Declined": 'Ферзевий гамбіт: відмовлений',
+  "Queen's Gambit Accepted": 'Ферзевий гамбіт: прийнятий',
+  'Slav Defense': 'Словʼянський захист',
+  "King's Indian Defense": 'Староіндійський захист',
+  'Nimzo-Indian Defense': 'Новоіндійський захист',
+  'Nimzowitsch Defense': 'Дебют Німцовича',
+  "Queen's Indian / Indian Defense": 'Ферзево-індійський / індійський захист',
+  'English Opening: Four Knights': 'Англійський початок: чотири коні',
+  'English Opening': 'Англійський початок',
+  'Réti Opening': 'Дебют Реті',
+  'Scandinavian Defense': 'Скандинавський захист',
+  'Pirc Defense': 'Захист Пірца — Уфимцева',
+  'Grünfeld Defense': 'Захист Грюнфельда',
+  'London System': 'Лондонська система',
+  'Scotch Game': 'Шотландська партія',
+  "Petrov's Defense": 'Захист Петрова',
+  'Vienna Game': 'Віденська партія',
+  "Alekhine's Defense": 'Захист Альохіна',
+  'Benoni Defense': 'Захист Беноні',
+  'Dutch Defense': 'Голландський захист',
+  'Nimzowitsch-Larsen Attack': 'Атака Німцовича–Ларсена',
+  'Benko Gambit': 'Гамбіт Бенко',
+  'Philidor Defense': 'Захист Філідора',
+  "Bird's Opening": 'Дебют Берда',
+  "Queen's Pawn Game": 'Ферзевий дебют',
+  "Queen's Pawn Opening": 'Ферзевий дебют',
+  "King's Pawn Opening": 'Королівський дебют',
+  'Sicilian Defense: Taimanov': 'Сициліанський захист: варіант Тайманова',
+  'Sicilian Defense: Closed': 'Сициліанський захист: закритий варіант',
+  'Uncommon Opening': 'Рідкісний дебют',
+};
+
+/** German names for opening lines. */
+const OPENING_DE: Record<string, string> = {
+  'Sicilian Defense: Najdorf': 'Sizilianische Verteidigung: Najdorf-Variante',
+  'Sicilian Defense: Najdorf Variation': 'Sizilianische Verteidigung: Najdorf-Variante',
+  'Sicilian Defense: Open': 'Sizilianische Verteidigung: Offene Variante',
+  'Sicilian Defense': 'Sizilianische Verteidigung',
+  'Ruy Lopez: Morphy Defense': 'Spanische Partie: Morphy-Verteidigung',
+  'Ruy Lopez: Steinitz Defense': 'Spanische Partie: Steinitz-Verteidigung',
+  'Ruy Lopez': 'Spanische Partie',
+  'Evans Gambit': 'Evans-Gambit',
+  'Italian Game: Giuoco Piano': 'Italienische Partie: Giuoco Piano',
+  'Italian Game': 'Italienische Partie',
+  "King's Gambit Accepted": 'Königsgambit: Angenommen',
+  "King's Gambit": 'Königsgambit',
+  'French Defense: Classical': 'Französische Verteidigung: Klassische Variante',
+  'French Defense': 'Französische Verteidigung',
+  'Caro-Kann Defense: Classical': 'Caro-Kann-Verteidigung: Klassische Variante',
+  'Caro-Kann Defense': 'Caro-Kann-Verteidigung',
+  "Queen's Gambit Declined": 'Damengambit: Abgelehnt',
+  "Queen's Gambit Accepted": 'Damengambit: Angenommen',
+  'Slav Defense': 'Slawische Verteidigung',
+  "King's Indian Defense": 'Königsindische Verteidigung',
+  'Nimzo-Indian Defense': 'Nimzo-Indische Verteidigung',
+  'Nimzowitsch Defense': 'Nimzowitsch-Verteidigung',
+  "Queen's Indian / Indian Defense": 'Damenindische / Indische Verteidigung',
+  'English Opening: Four Knights': 'Englische Eröffnung: Vierspringerspiel',
+  'English Opening': 'Englische Eröffnung',
+  'Réti Opening': 'Réti-Eröffnung',
+  'Scandinavian Defense': 'Skandinavische Verteidigung',
+  'Pirc Defense': 'Pirc-Verteidigung',
+  'Grünfeld Defense': 'Grünfeld-Verteidigung',
+  'London System': 'Londoner System',
+  'Scotch Game': 'Schottische Partie',
+  "Petrov's Defense": 'Petrow-Verteidigung',
+  'Vienna Game': 'Wiener Partie',
+  "Alekhine's Defense": 'Aljechin-Verteidigung',
+  'Benoni Defense': 'Benoni-Verteidigung',
+  'Dutch Defense': 'Holländische Verteidigung',
+  'Nimzowitsch-Larsen Attack': 'Nimzowitsch-Larsen-Angriff',
+  'Benko Gambit': 'Benko-Gambit',
+  'Philidor Defense': 'Philidor-Verteidigung',
+  "Bird's Opening": 'Bird-Eröffnung',
+  "Queen's Pawn Game": 'Damenbauern-Eröffnung',
+  "Queen's Pawn Opening": 'Damenbauern-Eröffnung',
+  "King's Pawn Opening": 'Königsbauern-Eröffnung',
+  'Sicilian Defense: Taimanov': 'Sizilianische Verteidigung: Taimanow-Variante',
+  'Sicilian Defense: Closed': 'Sizilianische Verteidigung: Geschlossene Variante',
+  'Uncommon Opening': 'Ungewöhnliche Eröffnung',
+};
+
+/** Spanish names for opening lines. */
+const OPENING_ES: Record<string, string> = {
+  'Sicilian Defense: Najdorf': 'Defensa Siciliana: variante Najdorf',
+  'Sicilian Defense: Najdorf Variation': 'Defensa Siciliana: variante Najdorf',
+  'Sicilian Defense: Open': 'Defensa Siciliana: abierta',
+  'Sicilian Defense': 'Defensa Siciliana',
+  'Ruy Lopez: Morphy Defense': 'Apertura Española: defensa Morphy',
+  'Ruy Lopez: Steinitz Defense': 'Apertura Española: defensa Steinitz',
+  'Ruy Lopez': 'Apertura Española',
+  'Evans Gambit': 'Gambito Evans',
+  'Italian Game: Giuoco Piano': 'Apertura Italiana: Giuoco Piano',
+  'Italian Game': 'Apertura Italiana',
+  "King's Gambit Accepted": 'Gambito de Rey Aceptado',
+  "King's Gambit": 'Gambito de Rey',
+  'French Defense: Classical': 'Defensa Francesa: clásica',
+  'French Defense': 'Defensa Francesa',
+  'Caro-Kann Defense: Classical': 'Defensa Caro-Kann: clásica',
+  'Caro-Kann Defense': 'Defensa Caro-Kann',
+  "Queen's Gambit Declined": 'Gambito de Dama Declinado',
+  "Queen's Gambit Accepted": 'Gambito de Dama Aceptado',
+  'Slav Defense': 'Defensa Eslava',
+  "King's Indian Defense": 'Defensa India de Rey',
+  'Nimzo-Indian Defense': 'Defensa Nimzoindia',
+  'Nimzowitsch Defense': 'Defensa Nimzowitsch',
+  "Queen's Indian / Indian Defense": 'Defensa India de Dama / India',
+  'English Opening: Four Knights': 'Apertura Inglesa: cuatro caballos',
+  'English Opening': 'Apertura Inglesa',
+  'Réti Opening': 'Apertura Réti',
+  'Scandinavian Defense': 'Defensa Escandinava',
+  'Pirc Defense': 'Defensa Pirc',
+  'Grünfeld Defense': 'Defensa Grünfeld',
+  'London System': 'Sistema Londres',
+  'Scotch Game': 'Partida Escocesa',
+  "Petrov's Defense": 'Defensa Petrov',
+  'Vienna Game': 'Partida de Viena',
+  "Alekhine's Defense": 'Defensa Alekhine',
+  'Benoni Defense': 'Defensa Benoni',
+  'Dutch Defense': 'Defensa Holandesa',
+  'Nimzowitsch-Larsen Attack': 'Ataque Nimzowitsch-Larsen',
+  'Benko Gambit': 'Gambito Benko',
+  'Philidor Defense': 'Defensa Philidor',
+  "Bird's Opening": 'Apertura Bird',
+  "Queen's Pawn Game": 'Apertura de Peón de Dama',
+  "Queen's Pawn Opening": 'Apertura de Peón de Dama',
+  "King's Pawn Opening": 'Apertura de Peón de Rey',
+  'Sicilian Defense: Taimanov': 'Defensa Siciliana: Taimanov',
+  'Sicilian Defense: Closed': 'Defensa Siciliana: cerrada',
+  'Uncommon Opening': 'Apertura Poco Frecuente',
+};
+
+/** French names for opening lines. */
+const OPENING_FR: Record<string, string> = {
+  'Sicilian Defense: Najdorf': 'Défense sicilienne : variante Najdorf',
+  'Sicilian Defense: Najdorf Variation': 'Défense sicilienne : variante Najdorf',
+  'Sicilian Defense: Open': 'Défense sicilienne : ouverte',
+  'Sicilian Defense': 'Défense sicilienne',
+  'Ruy Lopez: Morphy Defense': 'Partie espagnole : défense Morphy',
+  'Ruy Lopez: Steinitz Defense': 'Partie espagnole : défense Steinitz',
+  'Ruy Lopez': 'Partie espagnole',
+  'Evans Gambit': 'Gambit Evans',
+  'Italian Game: Giuoco Piano': 'Partie italienne : Giuoco Piano',
+  'Italian Game': 'Partie italienne',
+  "King's Gambit Accepted": 'Gambit du roi accepté',
+  "King's Gambit": 'Gambit du roi',
+  'French Defense: Classical': 'Défense française : classique',
+  'French Defense': 'Défense française',
+  'Caro-Kann Defense: Classical': 'Défense Caro-Kann : classique',
+  'Caro-Kann Defense': 'Défense Caro-Kann',
+  "Queen's Gambit Declined": 'Gambit dame refusé',
+  "Queen's Gambit Accepted": 'Gambit dame accepté',
+  'Slav Defense': 'Défense slave',
+  "King's Indian Defense": 'Défense indienne du roi',
+  'Nimzo-Indian Defense': 'Défense Nimzo-indienne',
+  'Nimzowitsch Defense': 'Défense Nimzowitsch',
+  "Queen's Indian / Indian Defense": 'Défense indienne de la dame / indienne',
+  'English Opening: Four Knights': 'Ouverture anglaise : quatre cavaliers',
+  'English Opening': 'Ouverture anglaise',
+  'Réti Opening': 'Ouverture Réti',
+  'Scandinavian Defense': 'Défense scandinave',
+  'Pirc Defense': 'Défense Pirc',
+  'Grünfeld Defense': 'Défense Grünfeld',
+  'London System': 'Système de Londres',
+  'Scotch Game': 'Partie écossaise',
+  "Petrov's Defense": 'Défense Petrov',
+  'Vienna Game': 'Partie viennoise',
+  "Alekhine's Defense": 'Défense Alekhine',
+  'Benoni Defense': 'Défense Benoni',
+  'Dutch Defense': 'Défense hollandaise',
+  'Nimzowitsch-Larsen Attack': 'Attaque Nimzowitsch-Larsen',
+  'Benko Gambit': 'Gambit Benko',
+  'Philidor Defense': 'Défense Philidor',
+  "Bird's Opening": 'Ouverture Bird',
+  "Queen's Pawn Game": 'Ouverture du pion de la dame',
+  "Queen's Pawn Opening": 'Ouverture du pion de la dame',
+  "King's Pawn Opening": 'Ouverture du pion du roi',
+  'Sicilian Defense: Taimanov': 'Défense sicilienne : Taïmanov',
+  'Sicilian Defense: Closed': 'Défense sicilienne : fermée',
+  'Uncommon Opening': 'Ouverture inhabituelle',
+};
+
+const OPENING_BY_LANG: Partial<Record<Language, Record<string, string>>> = {
+  ru: OPENING_RU,
+  uk: OPENING_UK,
+  de: OPENING_DE,
+  es: OPENING_ES,
+  fr: OPENING_FR,
+};
+
+/** Ukrainian overrides for famous players; everyone else goes through transliteration. */
+const PLAYER_UK: Record<string, string> = {
+  'Magnus Carlsen': 'Магнус Карлсен',
+  'Garry Kasparov': 'Гаррі Каспаров',
+  'Bobby Fischer': 'Боббі Фішер',
+  'Anatoly Karpov': 'Анатолій Карпов',
+  'Mikhail Tal': 'Михайло Таль',
+  'Emanuel Lasker': 'Емануїл Ласкер',
+  'José Raúl Capablanca': 'Хосе Рауль Капабланка',
+  'Alexander Alekhine': 'Олександр Альохін',
+  'Mikhail Botvinnik': 'Михайло Ботвинник',
+  'Vasily Smyslov': 'Василь Смислов',
+  'Tigran Petrosian': 'Тиґран Петросян',
+  'Boris Spassky': 'Борис Спаський',
+  'Viktor Korchnoi': 'Віктор Корчной',
+  'Viswanathan Anand': 'Вішванатан Ананд',
+  'Veselin Topalov': 'Веселин Топалов',
+  'Judit Polgár': 'Юдіт Полгар',
+  'Hikaru Nakamura': 'Хікару Накамура',
+  'Fabiano Caruana': 'Фабіано Каруана',
+  'Ding Liren': 'Дін Ліжень',
+  'Ian Nepomniachtchi': 'Іан Непомнящий',
+  'Sergey Karjakin': 'Сергій Карякін',
+  'Wesley So': 'Уеслі Со',
+  'Levon Aronian': 'Левон Аронян',
+  'Maxime Vachier-Lagrave': 'Максим Вашьє-Лаграв',
+  'Paul Morphy': 'Пол Морфі',
+  'Adolf Anderssen': 'Адольф Андерсен',
+  'Akiba Rubinstein': 'Акіба Рубінштейн',
+  'Josef Réti': 'Йозеф Реті',
+  'Salo Flohr': 'Сало Флор',
+  'Samuel Reshevsky': 'Семюел Решевський',
+  'Paul Keres': 'Пауль Керес',
+  'Efim Geller': 'Юхим Геллер',
+  'David Bronstein': 'Давид Бронштейн',
+  'Mark Taimanov': 'Марк Тайманов',
+  'Andor Lilienthal': 'Андор Лілієнталь',
+  'Gideon Ståhlberg': 'Гідеон Штальберґ',
+  'Miroslav Filip': 'Мирослав Філіп',
+  'Wolfgang Uhlmann': 'Вольфґанґ Ульманн',
+  'László Szabó': 'Ласло Сабо',
+  'Isaac Kashdan': 'Айзек Кашдан',
+  'Reuben Fine': 'Рубен Файн',
+  'Vladimir Kramnik': 'Володимир Крамник',
+  'Kasparov': 'Каспаров',
+  'Alekhine': 'Альохін',
+  'Capablanca': 'Капабланка',
+  'Lasker': 'Ласкер',
+  'Petrosian': 'Петросян',
+  'Smyslov': 'Смислов',
+  'Spassky': 'Спаський',
+  'Tal': 'Таль',
+  'Anand': 'Ананд',
+  'Botvinnik': 'Ботвинник',
+  'Fischer': 'Фішер',
+  'Karpov': 'Карпов',
+  'Korchnoi': 'Корчной',
+  'Nimzowitsch': 'Німцович',
+  'Bronstein': 'Бронштейн',
+  'Geller': 'Геллер',
+  'Keres': 'Керес',
+  'Filip': 'Філіп',
+  'Fine': 'Файн',
+  'Morphy': 'Морфі',
+  'Anderssen': 'Андерсен',
+  'Benko': 'Бенко',
+};
+
 export function localizeOpening(name: string, language: Language): string {
-  return language === 'ru' ? (OPENING_RU[name] ?? name) : name;
+  const map = OPENING_BY_LANG[language];
+  return map ? (map[name] ?? name) : name;
 }
 
 export function localizePlayer(name: string, language: Language): string {
-  return language === 'ru' ? (PLAYER_RU[name] ?? transliterateRu(name)) : name;
+  if (language === 'ru') return PLAYER_RU[name] ?? transliterateRu(name);
+  if (language === 'uk') return PLAYER_UK[name] ?? transliterateUk(name);
+  return name;
 }
 
 export function localizeTournament(value: string, language: Language): string {
-  if (language !== 'ru') return value;
-  const [place, ...rest] = value.split(' · ');
-  const translated = TOURNAMENT_RU[place] ?? (place.trim() ? transliterateRu(place) : place);
-  return rest.length ? [translated, ...rest].join(' · ') : translated;
+  if (language === 'ru') {
+    const [place, ...rest] = value.split(' · ');
+    const translated = TOURNAMENT_RU[place] ?? (place.trim() ? transliterateRu(place) : place);
+    return rest.length ? [translated, ...rest].join(' · ') : translated;
+  }
+  if (language === 'uk') {
+    const [place, ...rest] = value.split(' · ');
+    const translated = place.trim() ? transliterateUk(place) : place;
+    return rest.length ? [translated, ...rest].join(' · ') : translated;
+  }
+  return value;
 }

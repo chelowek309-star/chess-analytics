@@ -78,8 +78,10 @@ function sideFeatures(chess: Chess, color: 'w' | 'b'): SideFeatures {
       const hasNeighbour = (f > 0 && pawnsByFile[f - 1].length > 0) || (f < 7 && pawnsByFile[f + 1].length > 0);
       if (!hasNeighbour) isolatedPawns += rows.length;
       for (const r of rows) {
-        const sq = `${FILES[f]}${r + 1}` as Square;
-        const adv = color === 'w' ? r : 7 - r;
+        // chess.board() rows run rank 8 -> rank 1, so convert to a rank index (0 = rank 1).
+        const rankIdx = 7 - r;
+        const sq = `${FILES[f]}${rankIdx + 1}` as Square;
+        const adv = color === 'w' ? rankIdx : 7 - rankIdx;
         if (adv >= 4) advancedPawns++;
         if (CENTER.has(sq)) centerPawns++;
         // passed pawn: no enemy pawns on same or adjacent files ahead
@@ -87,10 +89,11 @@ function sideFeatures(chess: Chess, color: 'w' | 'b'): SideFeatures {
         for (let ef = Math.max(0, f - 1); ef <= Math.min(7, f + 1); ef++) {
           for (let rr = 0; rr < 8; rr++) {
             if (rr === r) continue;
-            const esq = `${FILES[ef]}${rr + 1}` as Square;
+            const eRankIdx = 7 - rr; // board row -> rank index (0 = rank 1)
+            const esq = `${FILES[ef]}${eRankIdx + 1}` as Square;
             const ep = chess.get(esq);
             if (!ep || ep.color !== enemy || ep.type !== 'p') continue;
-            const ahead = color === 'w' ? rr > r : rr < r;
+            const ahead = color === 'w' ? eRankIdx > rankIdx : eRankIdx < rankIdx;
             if (ahead) { passed = false; break; }
           }
           if (!passed) break;
@@ -173,7 +176,7 @@ function sideFeatures(chess: Chess, color: 'w' | 'b'): SideFeatures {
   try {
     const probe = chess.turn() === color
       ? chess
-      : new Chess(chess.fen().replace(/ (w|b) /, ` ${color} `));
+      : new Chess(chess.fen().replace(/ (w|b) \S+ /, ` ${color} - `)); // clear en-passant when flipping the turn
     mobility = probe.moves({ verbose: true }).length;
   } catch { mobility = 0; }
 
@@ -187,7 +190,29 @@ function sideFeatures(chess: Chess, color: 'w' | 'b'): SideFeatures {
   };
 }
 
+const featuresCache = new Map<string, PositionFeatures>();
+const FEATURES_CACHE_LIMIT = 256;
+
+/**
+ * Cached feature extraction. The ply argument only affects the phase label
+ * through the `ply < 10` opening condition, so the cache key buckets it.
+ * Callers must not mutate the returned object (narrator/planner copy arrays
+ * before sorting).
+ */
 export function extractFeatures(fen: string, ply = 0): PositionFeatures {
+  const key = `${fen}|${ply < 10 ? 1 : 0}`;
+  const hit = featuresCache.get(key);
+  if (hit) return hit;
+  const feat = extractFeaturesUncached(fen, ply);
+  if (featuresCache.size >= FEATURES_CACHE_LIMIT) {
+    const oldest = featuresCache.keys().next().value;
+    if (oldest) featuresCache.delete(oldest);
+  }
+  featuresCache.set(key, feat);
+  return feat;
+}
+
+function extractFeaturesUncached(fen: string, ply = 0): PositionFeatures {
   const chess = new Chess(fen);
   const white = sideFeatures(chess, 'w');
   const black = sideFeatures(chess, 'b');

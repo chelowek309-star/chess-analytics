@@ -39,8 +39,7 @@ function rowsToFen(rows: string[][], turn: 'w' | 'b', castling: string, ep: stri
 }
 
 export function BoardEditor({ initialFen = START_FEN, onClose, onAnalyze }: BoardEditorProps) {
-  const { language, t } = useLanguage();
-  const ru = language === 'ru';
+  const { t } = useLanguage();
   const [rows, setRows] = useState<string[][]>(() => placementRows(initialFen));
   const [turn, setTurn] = useState<'w' | 'b'>(() => (initialFen.split(' ')[1] === 'b' ? 'b' : 'w'));
   const [castling, setCastling] = useState(() => initialFen.split(' ')[2] ?? 'KQkq');
@@ -67,7 +66,7 @@ export function BoardEditor({ initialFen = START_FEN, onClose, onAnalyze }: Boar
       setEp(valid.split(' ')[3] ?? '-');
       setError(null);
     } catch {
-      setError(ru ? 'Некорректный FEN' : 'Invalid FEN');
+      setError(t('invalidFen'));
     }
   };
 
@@ -77,7 +76,7 @@ export function BoardEditor({ initialFen = START_FEN, onClose, onAnalyze }: Boar
       onAnalyze(chess.fen());
       onClose();
     } catch {
-      setError(ru ? 'Некорректная позиция: проверьте расстановку и королей' : 'Invalid position: check the placement and kings');
+      setError(t('invalidPosition'));
     }
   };
 
@@ -123,19 +122,19 @@ export function BoardEditor({ initialFen = START_FEN, onClose, onAnalyze }: Boar
           <div className="space-y-3 text-[12px]">
             <div>
               <div className="font-semibold mb-1" style={{ color: 'var(--muted)' }}>
-                {ru ? 'Клик по полю меняет фигуру' : 'Click a square to cycle pieces'}
+                {t('boardEditorHint')}
               </div>
               <div className="flex gap-1.5 flex-wrap">
                 <button type="button" className={`btn sm ${turn === 'w' ? 'active' : ''}`} onClick={() => setTurn('w')}>
-                  {ru ? 'Ход белых' : 'White to move'}
+                  {t('whiteToMove')}
                 </button>
                 <button type="button" className={`btn sm ${turn === 'b' ? 'active' : ''}`} onClick={() => setTurn('b')}>
-                  {ru ? 'Ход чёрных' : 'Black to move'}
+                  {t('blackToMove')}
                 </button>
               </div>
             </div>
             <div>
-              <div className="font-semibold mb-1" style={{ color: 'var(--muted)' }}>{ru ? 'Рокировки' : 'Castling'}</div>
+              <div className="font-semibold mb-1" style={{ color: 'var(--muted)' }}>{t('castlingLabel')}</div>
               <div className="flex gap-1.5">
                 {['K', 'Q', 'k', 'q'].map((flag) => (
                   <button
@@ -148,7 +147,7 @@ export function BoardEditor({ initialFen = START_FEN, onClose, onAnalyze }: Boar
               </div>
             </div>
             <div>
-              <div className="font-semibold mb-1" style={{ color: 'var(--muted)' }}>{ru ? 'Поле взятия на проходе' : 'En passant square'}</div>
+              <div className="font-semibold mb-1" style={{ color: 'var(--muted)' }}>{t('enPassantLabel')}</div>
               <select className="input-field w-full" value={ep} onChange={(e) => setEp(e.target.value)}>
                 <option value="-">—</option>
                 {['a3','b3','c3','d3','e3','f3','g3','h3','a6','b6','c6','d6','e6','f6','g6','h6'].map((s) => (
@@ -165,7 +164,7 @@ export function BoardEditor({ initialFen = START_FEN, onClose, onAnalyze }: Boar
                 onChange={(e) => setTextFen(e.target.value)}
               />
               <div className="flex gap-1.5 mt-1.5 flex-wrap">
-                <button type="button" className="btn sm" onClick={loadText}>{ru ? 'Применить FEN' : 'Load FEN'}</button>
+                <button type="button" className="btn sm" onClick={loadText}>{t('loadFen')}</button>
                 <button type="button" className="btn sm" onClick={reset}>{t('resetPosition')}</button>
               </div>
             </div>

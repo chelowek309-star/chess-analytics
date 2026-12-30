@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, type RefObject } from 'react';
-import type { MoveEvaluation } from '@/types';
+import type { Language, MoveEvaluation } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { qualityInfo } from '@/utils/moveExplanations';
 import { scoreToText } from '@/utils/chessEngine';
@@ -18,7 +18,7 @@ interface RowProps {
   whiteEval?: MoveEvaluation;
   blackEval?: MoveEvaluation;
   currentPly: number;
-  language: 'ru' | 'en';
+  language: Language;
   onSelectPly: (ply: number) => void;
   activeRef: RefObject<HTMLButtonElement | null>;
 }

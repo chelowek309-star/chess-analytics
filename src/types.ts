@@ -122,7 +122,10 @@ export interface AnalysisState {
   error?: string;
 }
 
-export type Language = 'ru' | 'en';
+export type Language = 'ru' | 'en' | 'uk' | 'de' | 'es' | 'fr';
+
+/** A text available in every UI language. */
+export type LocalizedText = Record<Language, string>;
 export type ThemeName = 'dark' | 'light';
 
 export interface UserAccount {

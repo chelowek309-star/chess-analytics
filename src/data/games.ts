@@ -5,6 +5,8 @@ import { REAL_GAME_SEEDS } from './realGames';
 import { HISTORICAL_GAME_SEEDS } from './historicalGames';
 import { ARCHIVE_GAME_SEEDS } from './archiveGames';
 import { detectOpening } from '@/utils/chessEngine';
+import { canonicalPlayerName } from './playerNames';
+import { DB_INDEX } from './compressedGames';
 
 export interface OpeningLine {
   name: string;
@@ -154,8 +156,8 @@ function materializeGenerated(desc: GeneratedDescriptor): ChessGame {
   }
   return {
     id: desc.id,
-    white: GMS[desc.whiteIdx],
-    black: GMS[desc.blackIdx],
+    white: canonicalPlayerName(GMS[desc.whiteIdx]),
+    black: canonicalPlayerName(GMS[desc.blackIdx]),
     result: desc.result,
     year: desc.year,
     tournament: TOURNAMENTS[desc.tournamentIdx],
@@ -169,14 +171,35 @@ const ALL_REAL_SEEDS: CuratedGameSeed[] = [...CURATED_SEEDS, ...REAL_GAME_SEEDS,
 const cleanText = (value: string) => value.trim().replace(/\s+/g, ' ');
 const cleanTournament = (value: string) => cleanText(value.replace(/\\+/g, '\\'));
 
+// ECO-donor opening labels: majority opening name per ECO in the compressed
+// archive, used to relabel seed games whose detectOpening() has no book line.
+const ECO_DONOR_LABEL = ((): Map<string, string> => {
+  const counts = new Map<string, Map<string, number>>();
+  for (const row of DB_INDEX) {
+    const opening = row[6], eco = row[7];
+    if (!eco || opening === 'Uncommon Opening') continue;
+    if (!counts.has(eco)) counts.set(eco, new Map());
+    const m = counts.get(eco)!;
+    m.set(opening, (m.get(opening) || 0) + 1);
+  }
+  const out = new Map<string, string>();
+  for (const [eco, m] of counts) {
+    out.set(eco, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+  }
+  return out;
+})();
+
 const CURATED_GAMES: ChessGame[] = ALL_REAL_SEEDS.map((seed) => {
-  const opening = detectOpening(seed.moves);
+  const detected = detectOpening(seed.moves);
+  const opening = detected.name === 'Uncommon Opening'
+    ? { ...detected, name: ECO_DONOR_LABEL.get(seed.eco || detected.eco) ?? detected.name }
+    : detected;
   return {
     id: seed.id,
     titleRu: seed.titleRu,
     titleEn: seed.titleEn,
-    white: cleanText(seed.white),
-    black: cleanText(seed.black),
+    white: canonicalPlayerName(cleanText(seed.white)),
+    black: canonicalPlayerName(cleanText(seed.black)),
     result: seed.result as GameResult,
     year: seed.year,
     tournament: cleanTournament(seed.tournament) + (seed.round && seed.round !== '?' ? ` · ${seed.round}` : ''),
@@ -199,8 +222,8 @@ export const CATALOG_ENTRIES: CatalogEntry[] = [
   })),
   ...DESCRIPTORS.map((d) => ({
     id: d.id,
-    white: GMS[d.whiteIdx],
-    black: GMS[d.blackIdx],
+    white: canonicalPlayerName(GMS[d.whiteIdx]),
+    black: canonicalPlayerName(GMS[d.blackIdx]),
     result: d.result,
     year: d.year,
     tournament: TOURNAMENTS[d.tournamentIdx],
